@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = 'v54'; // keep in sync with VERSION in sw.js
+const APP_VERSION = 'v55'; // keep in sync with VERSION in sw.js
 /* Kids navigator toy. All map data is fake. 1 world unit = 1 meter. */
 
 // ---------- utils ----------
@@ -1852,11 +1852,11 @@ function drawCar(t) {
     ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(3, 4, wpx * 0.5, hh * 0.48, 0, 0, TAU); ctx.fill();
     ctx.drawImage(top, -wpx / 2, -hh / 2, wpx, hh);
     if (carSkin === 'car_fire' && (sirenOn || fireCall?.stage === 'go')) {
-      // blue - yellow - blue light bar, flashing all the way to the fire
+      // blue and yellow at the two ends of the light bar, flashing in turn all the way to the fire
       const on = Math.floor(t * 5) % 2;
-      for (const [x, col, lit] of [[-0.216, '#1E6BFF', on], [0.004, '#FFD23F', 1 - on], [0.216, '#1E6BFF', on]]) {
+      for (const [x, col, lit] of [[-0.216, '#1E6BFF', on], [0.216, '#FFD23F', 1 - on]]) {
         if (!lit) continue;
-        const R = wpx * 1.1, y = -0.206 * hh;
+        const R = wpx * 0.85, y = -0.206 * hh;
         const g = ctx.createRadialGradient(x * wpx, y, 0, x * wpx, y, R);
         g.addColorStop(0, col); g.addColorStop(0.35, col); g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.globalAlpha = 0.8; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x * wpx, y, R, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
@@ -2272,7 +2272,7 @@ async function busHum(g) {
   if (bhum && bhum.gain && Math.abs(bhum.g - g) > 0.02) { bhum.g = g; bhum.gain.gain.setTargetAtTime(g * 0.5, actx.currentTime, 0.3); }
 }
 // ---------- Santa: in winter his sleigh flies over the city about every 10 minutes, with the holiday song ----------
-let santa = null, santaTimer = 60;
+let santa = null, santaTimer = 60 + Math.random() * 240; // first flight 1-5 minutes after start
 function startSanta() {
   // fly straight across what is on the screen now, so Kostya sees it
   // he starts about 5 blocks away, so the song is heard coming before he shows up
