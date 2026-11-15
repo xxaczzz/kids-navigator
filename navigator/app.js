@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = 'v53'; // keep in sync with VERSION in sw.js
+const APP_VERSION = 'v54'; // keep in sync with VERSION in sw.js
 /* Kids navigator toy. All map data is fake. 1 world unit = 1 meter. */
 
 // ---------- utils ----------
@@ -2561,7 +2561,7 @@ function arrive() {
 }
 // ---------- chase: at the police station a car thief steals our car, Kostya chases him in the police car and takes him to jail ----------
 let chase = null; // { stage: 'go' | 'caught' | 'back', skin, stolen, thief, home, station, ts, tv, ti, away, ... }
-const CHASE_L = [4000, 5300], CHASE_GAP = 280, CHASE_CATCH = 62; // the catch distance is about one car length, nose to tail
+const CHASE_L = [8000, 10500], CHASE_GAP = 280, CHASE_CATCH = 62, CHASE_V = 1.0; // the catch distance is about one car length, nose to tail
 const THIEF_TALK = ['h36', 'h37', 'h38', 'h39', 'h40'];
 // point on a trip path at distance s; i is a search hint
 function tripAt(P, s, i = 0) {
@@ -2576,7 +2576,7 @@ function pickChaseTarget() {
   const cand = nodes.filter(n => {
     const live = n.edges.filter(e => !edges[e].dead);
     if (live.length < 2 || live.some(e => edges[e].ring || edges[e].overpass)) return false;
-    const r = Math.hypot(n.x - car.x, n.y - car.y); return r > 2400 && r < 5000;
+    const r = Math.hypot(n.x - car.x, n.y - car.y); return r > 4000 && r < 9500;
   });
   for (let k = cand.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [cand[k], cand[j]] = [cand[j], cand[k]]; }
   let best = null;
@@ -2607,8 +2607,15 @@ function startChase() {
   startPreview(target);
   if (mode !== 'preview') { endChase(true); return; }
   chase.L = trip.L;
-  // the thief drives off at once; the police car follows after a moment (the key works too)
-  setTimeout(() => { if (chase && chase.stage === 'go' && mode === 'preview') { startNav(); engineStart(); } }, 2800);
+  // the thief drives off at once; the police car follows as soon as "switching to the police car" is said (the key works too)
+  const t0 = performance.now();
+  const go = () => {
+    if (!chase || chase.stage !== 'go' || mode !== 'preview') return;
+    const el = performance.now() - t0, talking = actx && vEnd > actx.currentTime;
+    if (el < 1500 || (talking && el < 8000)) { setTimeout(go, 150); return; }
+    startNav(); engineStart();
+  };
+  setTimeout(go, 300);
 }
 // the thief's car moves on its own along the same route, trying to keep a gap that shrinks towards the end
 function updateChase(dt) {
@@ -2616,13 +2623,13 @@ function updateChase(dt) {
   const now = performance.now();
   if (chase.stage === 'go' && trip && (mode === 'preview' || mode === 'nav')) {
     const P = trip.path, L = trip.L, ps = mode === 'nav' ? trip.s : 0;
-    const gap = chase.ts - ps, want = CHASE_GAP * (1 - ps / L) + 8;
+    const gap = chase.ts - ps, want = CHASE_GAP * (1 - ps / L) + 45; // without boost he is caught near the very end
     const at = tripAt(P, chase.ts, chase.ti); chase.ti = at.i;
     const lim = Math.min(P[at.i].lim, P[Math.min(P.length - 1, at.i + 6)].lim);
-    // in the first two thirds the thief never lets the police closer than the floor (he floors it too),
+    // in the first three quarters the thief never lets the police closer than the floor (he floors it too),
     // so the boost helps catch him earlier, but not at the very start
-    const floor = Math.max(0, 200 * (1 - ps / (L * 0.65)));
-    const f = clamp(1.2 * (1 + 0.9 * (want - gap) / Math.max(want, 60)), 0.55, 1.5);
+    const floor = Math.max(0, 200 * (1 - ps / (L * 0.75)));
+    const f = clamp(CHASE_V * (1 + 0.9 * (want - gap) / Math.max(want, 60)), 0.5, 1.3);
     const vt = chase.ts >= L - 0.5 ? 0 : lim * f;
     if (chase.tv < vt) chase.tv = Math.min(vt, chase.tv + 22 * dt); else chase.tv = Math.max(vt, chase.tv - 40 * dt);
     chase.ts = Math.min(L - 0.5, chase.ts + chase.tv * dt);
@@ -2862,7 +2869,7 @@ function updateTrip(dt) {
   if (mode !== 'nav' || !trip) return;
   const P = trip.path;
   const lim = P[trip.idx].lim, ahead = P[Math.min(P.length - 1, trip.idx + 6)].lim;
-  let vt = Math.min(lim, ahead) * (sirenOn || onDuty() ? 1.2 : 1) * (broken && !onDuty() ? 0.6 : 1);
+  let vt = Math.min(lim, ahead) * (chase ? CHASE_V : sirenOn || onDuty() ? 1.2 : 1) * (broken && !onDuty() ? 0.6 : 1);
   const boosting = performance.now() < boostUntil;
   if (boosting) { let cl = 999; for (let i = trip.idx; i < Math.min(P.length, trip.idx + 14); i++) cl = Math.min(cl, P[i].cl); vt = Math.max(vt, Math.min(vt * 2, cl)); }
   if (trip.v < vt) trip.v = Math.min(vt, trip.v + (boosting ? 70 : 22) * dt); else trip.v = Math.max(vt, trip.v - 40 * dt);
@@ -3080,7 +3087,7 @@ let hazard = false, turnSig = 0, turnH0 = 0; // -1 left, 1 right
 let sirenOn = false, siren = null, meowUntil = 0, boostUntil = 0, boostReady = 0;
 const BOOST_MS = 5000, BOOST_CD = 10000;
 // the police car has two more buttons: the megaphone and the boost
-const MEGA = ['h41', 'h42', 'h43', 'h44', 'h45', 'h46', 'h47'];
+const MEGA = ['h42', 'h43', 'h44', 'h45', 'h46', 'h47'];
 let megaLast = '';
 function setSpecial() {
   sirenOn = false; $('btnSpecial').classList.remove('on');
