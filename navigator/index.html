@@ -109,6 +109,11 @@
   #btnSpecial.on { background: #2F6BFF; box-shadow: 0 0 14px rgba(47,107,255,.8), 0 0 0 3px #FF3B3B inset; animation: siren .5s steps(2) infinite; }
   @keyframes siren { 50% { box-shadow: 0 0 14px rgba(255,59,59,.8), 0 0 0 3px #2F6BFF inset; background: #FF3B3B; } }
   body.nav #speed, body.nav #fuel { display: none !important; }
+  /* police car: megaphone and boost, above the dashboard on the right */
+  #policeBtns { position: absolute; right: 10px; top: -38px; display: flex; gap: 8px; }
+  #policeBtns button { width: 52px; height: 44px; border-radius: 12px; background: #3A4152; font-size: 24px; box-shadow: 0 -2px 10px rgba(0,0,0,.35), inset 0 0 0 2px #4A5266; }
+  #policeBtns button:active { transform: scale(.92); }
+  #btnMega { background: #1E4FC9 !important; }
   body.nav #btnStop { bottom: calc(env(safe-area-inset-bottom) + 148px); }
   body.nav #btnMute { bottom: calc(env(safe-area-inset-bottom) + 148px); }
   body.nav #btnCenter { bottom: calc(env(safe-area-inset-bottom) + 214px); }
@@ -203,6 +208,13 @@
   #washGame .wgGo.hidden { display: none; }
   #arrived .btns { flex-direction: column; }
   #arrived .go.fireGo { background: #E5383B; box-shadow: 0 4px 0 #A4161A; }
+  .card .go.chaseGo { background: #1E4FC9; box-shadow: 0 4px 0 #12307D; }
+  #chaseCard { top: 50%; bottom: auto; transform: translateY(-50%); text-align: center; padding: 22px; }
+  #chaseCard .pic { margin: 0 auto; width: 200px; height: 220px; }
+  #chaseCard .pic img { max-width: 200px; max-height: 220px; }
+  #chaseCard h2 { font-size: 34px; margin-top: 8px; }
+  #chaseCard .btns { flex-direction: column; }
+  @media (orientation: landscape) { #chaseCard { left: 50%; transform: translate(-50%, -50%); } }
   #fireGame { position: fixed; inset: 0; z-index: 50; background: #31B1FD; touch-action: none; }
   #fireGame canvas { position: absolute; inset: 0; touch-action: none; }
   #fireGame .fgClose { position: absolute; right: 14px; top: calc(env(safe-area-inset-top) + 14px); width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,.9); font-size: 22px; box-shadow: 0 3px 10px rgba(0,0,0,.2); }
@@ -259,6 +271,7 @@
 
 <div id="dash" class="hidden">
   <div id="blinkers"><button id="btnTurnL" class="turn" aria-label="Левый поворотник"><svg viewBox="0 0 48 32"><path d="M3 16 L19 3 L19 10 L45 10 L45 22 L19 22 L19 29 Z"/></svg></button><button id="btnTurnR" class="turn right" aria-label="Правый поворотник"><svg viewBox="0 0 48 32"><path d="M3 16 L19 3 L19 10 L45 10 L45 22 L19 22 L19 29 Z"/></svg></button></div>
+  <div id="policeBtns" class="hidden"><button id="btnMega" aria-label="Громкоговоритель">📢</button><button id="btnBoost" aria-label="Ускорение">🚀</button></div>
   <canvas id="gauge" width="200" height="120" aria-label="Спидометр"></canvas>
   <div class="mid"><div id="tTime"></div><div id="tInfo"></div></div>
   <canvas id="fgauge" width="120" height="120" aria-label="Бензин"></canvas>
@@ -282,7 +295,14 @@
   <div id="arWrap"><div class="pic" id="arPic"></div><div id="arPlace"></div></div>
   <h2 id="arTitle">Вы прибыли!</h2>
   <div class="sub" id="arName"></div>
-  <div class="btns"><button class="go fireGo hidden" id="arFire">Едем на пожар! 🚒</button><button class="go" id="arOk">Куда дальше?</button></div>
+  <div class="btns"><button class="go fireGo hidden" id="arFire">Едем на пожар! 🚒</button><button class="go chaseGo hidden" id="arChase">Погоня! 🚓</button><button class="go" id="arOk">Куда дальше?</button></div>
+</div>
+
+<div id="chaseCard" class="card hidden">
+  <div class="pic" id="chPic"></div>
+  <h2 id="chTitle">Поймали угонщика!</h2>
+  <div class="sub" id="chSub">Машинка вернулась!</div>
+  <div class="btns"><button class="go chaseGo" id="chBack">Едем в полицию 🚓</button></div>
 </div>
 
 <script src="app.js"></script>

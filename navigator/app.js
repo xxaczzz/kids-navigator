@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = 'v52'; // keep in sync with VERSION in sw.js
+const APP_VERSION = 'v53'; // keep in sync with VERSION in sw.js
 /* Kids navigator toy. All map data is fake. 1 world unit = 1 meter. */
 
 // ---------- utils ----------
@@ -377,7 +377,7 @@ function placePois() {
 
 // ---------- sprites ----------
 const SPRITES = ['person_businessman', 'person_couple', 'person_dog', 'person_girl_balloon', 'person_grandma', 'person_grandpa', 'person_icecream', 'person_kid', 'person_mom_stroller', 'person_runner', 'person_scooter', 'person_tourist', 'parking_lot_small', 'parking_lot_medium', 'parking_lot_big', 'parking_small', 'parking_medium', 'parking_big', 'boat_sail', 'boat_ferry', 'boat_fishing', 'boat_yacht', 'train_engine', 'train_car', 'car', 'car_top', 'car_police', 'car_cat', 'car_blue', 'car_race', 'car_tesla', 'car_robot', 'car_fire', 'fire_flame', 'robot_leg', 'santa', 'xmas_truck', 'side_car_top', 'side_car_police', 'side_car_cat', 'side_car_blue', 'side_car_race', 'side_car_tesla', 'side_car_robot', 'winter_person_businessman', 'winter_person_couple', 'winter_person_dog', 'winter_person_girl_balloon', 'winter_person_grandma', 'winter_person_grandpa', 'winter_person_icecream', 'winter_person_kid', 'winter_person_mom_stroller', 'winter_person_runner', 'winter_person_scooter', 'winter_person_tourist', 'charger', 'car_service', 'bus', 'bus_stop', 'pineapples', 'unicorn_shop', 'parking_tower', 'fir', 'snowman', 'xmas_tree', 'xmas_small', 'car_front', 'car_side', 'pin', 'airplane', 'house_1', 'house_2', 'house_3', 'house_4', 'tree_1', 'tree_2', 'tree_3', 'bush', 'pond',
-  'apartment_1', 'apartment_2', 'office_tower', 'windmill', 'haystack', 'cows', 'sheep', 'tractor', 'tent', 'beehives', 'apple_tree', 'rocks', 'deer', 'fountain', 'crane', ...new Set(POI_DEFS.map(p => p[2]))];
+  'apartment_1', 'apartment_2', 'office_tower', 'thief1_face', 'thief1_laugh', 'thief1_caught', 'thief2_face', 'thief2_laugh', 'thief2_caught', 'windmill', 'haystack', 'cows', 'sheep', 'tractor', 'tent', 'beehives', 'apple_tree', 'rocks', 'deer', 'fountain', 'crane', ...new Set(POI_DEFS.map(p => p[2]))];
 const IMG = {};
 function loadSprites() {
   return Promise.all(SPRITES.map(n => new Promise(res => {
@@ -1098,7 +1098,7 @@ const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform 
 let voiceOn = true;
 try { voiceOn = localStorage.getItem('voiceOn') !== '0'; } catch (e) { }
 // recorded voice: one file per phrase, snd/v/<code>.mp3 (the list lives in the Map-car project, voice-phrases.md)
-const VOICE_TEXT = {"a01": "Костя, поехали!", "a02": "Ура, Костя, мы приехали!", "b01": "Едем домой", "b02": "Едем в садик", "b03": "Едем в школу", "b04": "Едем в магазин", "b05": "Едем на заправку", "b06": "Едем к пожарным", "b07": "Едем в парк", "b08": "Едем в полицию", "b09": "Едем на мойку", "b10": "Едем в больницу", "b11": "Едем на вокзал", "b12": "Едем в кино", "b13": "Едем на почту", "b14": "Едем на стадион", "b15": "Едем за мороженым", "b16": "Едем в пиццерию", "b17": "Едем в аэропорт", "b18": "Едем на аттракционы", "b19": "Едем к бабушке", "b20": "Едем в зоопарк", "b21": "Едем к маяку", "b22": "Едем в Орби Сити", "b23": "Едем на пляж", "b24": "Едем на пристань", "b25": "Едем в аквапарк", "b26": "Едем в пекарню", "b27": "Едем в библиотеку", "b28": "Едем в цирк", "b29": "Едем за игрушками", "b30": "Едем к динозаврам", "b31": "Едем в ветклинику", "b32": "Едем на ферму", "b33": "Едем в лагерь", "b34": "Едем на пикник", "b35": "Едем в Марриотт", "b36": "Едем на площадь Европы", "b37": "Едем в Гранд Молл", "b38": "Едем в Метро Сити", "b39": "Едем в Макдональдс", "b40": "Едем на курорт", "b41": "Едем в замок", "b42": "Едем в гости", "c01": "Дом", "c02": "Садик", "c03": "Школа", "c04": "Магазин", "c05": "Заправка", "c06": "Пожарные", "c07": "Парк", "c08": "Полиция", "c09": "Мойка", "c10": "Больница", "c11": "Вокзал", "c12": "Кино", "c13": "Почта", "c14": "Стадион", "c15": "Мороженое", "c16": "Пицца", "c17": "Аэропорт", "c18": "Аттракционы", "c19": "Бабушка", "c20": "Зоопарк", "c21": "Маяк", "c22": "Орби Сити", "c23": "Пляж", "c24": "Пристань", "c25": "Аквапарк", "c26": "Пекарня", "c27": "Библиотека", "c28": "Цирк", "c29": "Игрушки", "c30": "Динозавры", "c31": "Ветклиника", "c32": "Ферма", "c33": "Лагерь", "c34": "Пикник", "c35": "Марриотт", "c36": "Площадь Европы", "c37": "Гранд Молл", "c38": "Метро Сити", "c39": "Макдональдс", "c40": "Курорт", "c41": "Замок", "c42": "Домик", "c43": "Многоэтажка", "c44": "Офис", "d01": "Скоро кольцо, первый съезд", "d02": "Скоро кольцо, второй съезд", "d03": "Скоро кольцо, третий съезд", "d04": "Скоро кольцо, четвертый съезд", "d05": "На кольце первый съезд", "d06": "На кольце второй съезд", "d07": "На кольце третий съезд", "d08": "На кольце четвертый съезд", "e01": "Едем прямо, долго-долго", "e02": "Скоро приедем!", "f01": "Костя, бензин заканчивается! Поехали на заправку!", "f02": "Заправляемся!", "f03": "Бак полный! Можно ехать!", "g01": "Поехали!", "g02": "Едем в новое место!", "g03": "Посмотрим, что там!", "g04": "Приехали!", "g05": "Вот мы и на месте!", "g06": "Какое интересное место!", "h01": "Внимание, полиция едет!", "h02": "Костя, батарея садится! Поехали на зарядку!", "h03": "Заряжаемся!", "h04": "Батарея заряжена!", "h05": "Едем на зарядку", "h06": "Едем на парковку", "h07": "Едем в автосервис", "h08": "Ой, Костя! Машинка сломалась! Поехали в автосервис!", "h09": "Чиним машинку!", "h10": "Машинка как новая! Можно ехать!", "h11": "Едем к ананасам", "h12": "Едем в Лошадину", "h13": "Едем на высокую парковку", "h14": "Высокая парковка", "h15": "Машинка грязная! Давай помоем!", "h16": "Наносим пену!", "h17": "Трем губкой!", "h18": "Теперь смываем водичкой!", "h19": "Ура! Машинка чистая!", "h20": "Сушим машинку!", "h21": "Внимание! Выезжаем тушить пожар!", "h22": "Пожар! Надо тушить!", "h23": "Направляй воду на огонь!", "h24": "Молодец! Потушили!", "h25": "Ура! Все пожары потушены!", "h26": "Пересаживаемся в пожарную машину!", "h27": "Приехали на пожар!", "h28": "Возвращаемся в пожарную часть!", "h29": "Пересаживаемся в нашу машинку!", "k01": "Лошадина"};
+const VOICE_TEXT = {"a01": "Костя, поехали!", "a02": "Ура, Костя, мы приехали!", "b01": "Едем домой", "b02": "Едем в садик", "b03": "Едем в школу", "b04": "Едем в магазин", "b05": "Едем на заправку", "b06": "Едем к пожарным", "b07": "Едем в парк", "b08": "Едем в полицию", "b09": "Едем на мойку", "b10": "Едем в больницу", "b11": "Едем на вокзал", "b12": "Едем в кино", "b13": "Едем на почту", "b14": "Едем на стадион", "b15": "Едем за мороженым", "b16": "Едем в пиццерию", "b17": "Едем в аэропорт", "b18": "Едем на аттракционы", "b19": "Едем к бабушке", "b20": "Едем в зоопарк", "b21": "Едем к маяку", "b22": "Едем в Орби Сити", "b23": "Едем на пляж", "b24": "Едем на пристань", "b25": "Едем в аквапарк", "b26": "Едем в пекарню", "b27": "Едем в библиотеку", "b28": "Едем в цирк", "b29": "Едем за игрушками", "b30": "Едем к динозаврам", "b31": "Едем в ветклинику", "b32": "Едем на ферму", "b33": "Едем в лагерь", "b34": "Едем на пикник", "b35": "Едем в Марриотт", "b36": "Едем на площадь Европы", "b37": "Едем в Гранд Молл", "b38": "Едем в Метро Сити", "b39": "Едем в Макдональдс", "b40": "Едем на курорт", "b41": "Едем в замок", "b42": "Едем в гости", "c01": "Дом", "c02": "Садик", "c03": "Школа", "c04": "Магазин", "c05": "Заправка", "c06": "Пожарные", "c07": "Парк", "c08": "Полиция", "c09": "Мойка", "c10": "Больница", "c11": "Вокзал", "c12": "Кино", "c13": "Почта", "c14": "Стадион", "c15": "Мороженое", "c16": "Пицца", "c17": "Аэропорт", "c18": "Аттракционы", "c19": "Бабушка", "c20": "Зоопарк", "c21": "Маяк", "c22": "Орби Сити", "c23": "Пляж", "c24": "Пристань", "c25": "Аквапарк", "c26": "Пекарня", "c27": "Библиотека", "c28": "Цирк", "c29": "Игрушки", "c30": "Динозавры", "c31": "Ветклиника", "c32": "Ферма", "c33": "Лагерь", "c34": "Пикник", "c35": "Марриотт", "c36": "Площадь Европы", "c37": "Гранд Молл", "c38": "Метро Сити", "c39": "Макдональдс", "c40": "Курорт", "c41": "Замок", "c42": "Домик", "c43": "Многоэтажка", "c44": "Офис", "d01": "Скоро кольцо, первый съезд", "d02": "Скоро кольцо, второй съезд", "d03": "Скоро кольцо, третий съезд", "d04": "Скоро кольцо, четвертый съезд", "d05": "На кольце первый съезд", "d06": "На кольце второй съезд", "d07": "На кольце третий съезд", "d08": "На кольце четвертый съезд", "e01": "Едем прямо, долго-долго", "e02": "Скоро приедем!", "f01": "Костя, бензин заканчивается! Поехали на заправку!", "f02": "Заправляемся!", "f03": "Бак полный! Можно ехать!", "g01": "Поехали!", "g02": "Едем в новое место!", "g03": "Посмотрим, что там!", "g04": "Приехали!", "g05": "Вот мы и на месте!", "g06": "Какое интересное место!", "h01": "Внимание, полиция едет!", "h02": "Костя, батарея садится! Поехали на зарядку!", "h03": "Заряжаемся!", "h04": "Батарея заряжена!", "h05": "Едем на зарядку", "h06": "Едем на парковку", "h07": "Едем в автосервис", "h08": "Ой, Костя! Машинка сломалась! Поехали в автосервис!", "h09": "Чиним машинку!", "h10": "Машинка как новая! Можно ехать!", "h11": "Едем к ананасам", "h12": "Едем в Лошадину", "h13": "Едем на высокую парковку", "h14": "Высокая парковка", "h15": "Машинка грязная! Давай помоем!", "h16": "Наносим пену!", "h17": "Трем губкой!", "h18": "Теперь смываем водичкой!", "h19": "Ура! Машинка чистая!", "h20": "Сушим машинку!", "h21": "Внимание! Выезжаем тушить пожар!", "h22": "Пожар! Надо тушить!", "h23": "Направляй воду на огонь!", "h24": "Молодец! Потушили!", "h25": "Ура! Все пожары потушены!", "h26": "Пересаживаемся в пожарную машину!", "h27": "Приехали на пожар!", "h28": "Возвращаемся в пожарную часть!", "h29": "Пересаживаемся в нашу машинку!", "h30": "Пересаживаемся в полицейскую машину!", "h31": "Угонщик украл нашу машинку! Догоняем!", "h32": "Жми ускорение! Догоняем!", "h33": "Ура! Поймали угонщика!", "h34": "Ура! Машинка вернулась!", "h35": "Везем преступника в тюрьму!", "h36": "Ха-ха-ха!", "h37": "Не поймаешь меня!", "h38": "Полиция на хвосте!", "h39": "Я от тебя убегу-у-у!", "h40": "Не отдам машинку!", "h41": "Стой, преступник!", "h42": "Я тебя поймаю!", "h43": "Посажу в тюрягу!", "h44": "Не уйдешь!", "h45": "Немедленно прижмитесь к обочине!", "h46": "Вас преследует полиция!", "h47": "Срочно прибыть по указанному адресу!", "k01": "Лошадина"};
 const vkey = t => String(t).toLowerCase().replace(/ё/g, 'е').replace(/[^а-яa-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 const VOICE_BY_TEXT = {};
 for (const [c, t] of Object.entries(VOICE_TEXT)) VOICE_BY_TEXT[vkey(t)] = c;
@@ -1165,6 +1165,8 @@ const tgt = { x: 0, y: 0, rot: 0, scale: 1, fy: 0.5 };
 let mode = 'idle'; // idle | preview | nav | arrived
 const CARS = [['car_top', 'Красная'], ['car_police', 'Полиция'], ['car_cat', 'Котик'], ['car_blue', 'Синяя'], ['car_race', 'Гоночная'], ['car_tesla', 'Тесла'], ['car_robot', 'Робот']];
 const isEV = () => carSkin === 'car_tesla' || carSkin === 'car_robot';
+// on duty: the fire truck on a fire call and the police car on a chase never break down or run dry
+const onDuty = () => carSkin === 'car_fire' || !!chase;
 let carSkin = 'car_top';
 try { carSkin = localStorage.getItem('carSkin') || 'car_top'; } catch (e) { /* storage blocked */ }
 let userZoom = 1;
@@ -1842,7 +1844,7 @@ function drawCar(t) {
   if (top) {
     // top view car: just turn it with the road
     const hh = Math.max(18, 36 * cam.scale) * 384 / 257, wpx = hh * top.width / top.height; // same length for every car
-    if (broken && !repairAnim && carSkin !== 'car_fire') drawSmoke(t, sx, sy, h, hh);
+    if (broken && !repairAnim && !onDuty()) drawSmoke(t, sx, sy, h, hh);
     const blinkOn = Math.floor(performance.now() / 350) % 2 === 0, hazOn = hazard && blinkOn, turnOn = !hazard && turnSig && blinkOn;
     ctx.save(); ctx.translate(sx, sy); ctx.rotate(h + Math.PI / 2);
     if (carSkin === 'car_robot' && IMG.robot_leg) { drawRobot(top, hh); robotLamps(hh); ctx.restore(); return; }
@@ -1860,7 +1862,7 @@ function drawCar(t) {
         ctx.globalAlpha = 0.8; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x * wpx, y, R, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
       }
     }
-    if (carSkin === 'car_police' && sirenOn) {
+    if (carSkin === 'car_police' && (sirenOn || chase?.stage === 'go')) {
       // flashing roof lights while the siren is on
       const on = Math.floor(t * 5) % 2;
       for (const [x, col, lit] of [[-0.24, '#1E6BFF', on], [0.24, '#FF2D2D', 1 - on]]) {
@@ -1990,6 +1992,7 @@ function drawBubble(x, y, text) {
 }
 function drawPin(t) {
   if (!trip || (mode !== 'preview' && mode !== 'nav')) return;
+  if (chase && chase.stage === 'go') return; // the thief himself is the target
   const p = trip.poi, r = p.dec ? p.dec.rect : p.rect;
   const [sx, sy] = w2s(p.x, p.y);
   const top = r ? r[1] : sy + 4; // a plain map point: the pin tip sits on the spot
@@ -2332,6 +2335,12 @@ function updateCamera(dt) {
     tgt.scale = navBase() * navZoom;
     tgt.rot = 0; tgt.fy = 0.55;
     if (performance.now() > navFreeUntil) { tgt.x = car.x; tgt.y = car.y; }
+    // on a chase: keep the thief on screen too
+    if (chase && chase.stage === 'go' && performance.now() > navFreeUntil) {
+      const d = Math.hypot(chase.x - car.x, chase.y - car.y) + 120;
+      tgt.scale = Math.min(tgt.scale, Math.min(W * 0.85, H * 0.5) / d);
+      tgt.x = car.x + (chase.x - car.x) * 0.45; tgt.y = car.y + (chase.y - car.y) * 0.45;
+    }
     $('btnCenter').classList.toggle('hidden', performance.now() > navFreeUntil);
   }
   const k = 1 - Math.exp(-dt * (mode === 'nav' ? 6 : 4));
@@ -2395,12 +2404,19 @@ function startNav() {
   $('btnHazard').classList.toggle('on', hazard);
   if (fireCall && fireCall.stage === 'go') { say('Внимание! Выезжаем тушить пожар!', true, ['h21']); sirenOn = true; $('btnSpecial').classList.add('on'); sirenStart(); }
   else if (fireCall) say('Возвращаемся в пожарную часть!', true, ['h28']);
+  else if (chase && chase.stage === 'go') {
+    say('Угонщик украл нашу машинку! Догоняем!', false, ['h31']); // queued after "switching to the police car"
+    sirenOn = true; $('btnSpecial').classList.add('on'); sirenStart();
+    const now = performance.now(); chase.talkAt = now + 9000; chase.hintAt = now + 6000;
+  }
+  else if (chase) say('Везем преступника в тюрьму!', true, ['h35']);
   else say(kidName ? `${kidName}, поехали! ${trip.poi.phrase}!` : trip.poi.phrase + '! Поехали!', true, ['a01', clip(trip.poi.phrase) || 'g02']);
   requestWake();
   ui();
 }
 function stopNav() {
   if (fireCall) { endFireCall(); return; } // stop during a fire call: back to our own car
+  if (chase) { endChase(); return; } // the same for a chase
   if (mode === 'nav' && trip) {
     const r = nearestRoad([car.x, car.y]);
     if (r) car.node = nodeAtRoad(r); // the car stays here; the next trip starts from this spot
@@ -2517,6 +2533,7 @@ function drawFireMark(t) {
 }
 function arrive() {
   if (fireCall) { fireArrive(); return; }
+  if (chase) { if (chase.stage === 'go') caughtThief(); else endChase(); return; }
   mode = 'arrived';
   car.node = trip.poi.node;
   car.parked = trip.poi.lot ? { poi: trip.poi, spot: trip.poi.spot } : null;
@@ -2536,10 +2553,169 @@ function arrive() {
   if (trip.poi.key === 'service' && broken) startRepair();
   if (trip.poi.key === 'carwash') setTimeout(openWash, 1800);
   $('arFire').classList.toggle('hidden', trip.poi.key !== 'fire');
+  $('arChase').classList.toggle('hidden', trip.poi.key !== 'police');
   if (isGas(trip.poi) && fuel < 0.99) { say(isEV() ? 'Заряжаемся!' : 'Заправляемся!'); setTimeout(() => { refuelAnim = true; }, 2500); }
   for (let i = 0; i < 140; i++) confetti.push({ x: W / 2, y: H * 0.35, vx: (Math.random() - .5) * 700, vy: -Math.random() * 650 - 150, r: Math.random() * 6, vr: (Math.random() - .5) * 12, col: cols[i % cols.length], life: 3 + Math.random() * 1.5 });
   releaseWake();
   ui();
+}
+// ---------- chase: at the police station a car thief steals our car, Kostya chases him in the police car and takes him to jail ----------
+let chase = null; // { stage: 'go' | 'caught' | 'back', skin, stolen, thief, home, station, ts, tv, ti, away, ... }
+const CHASE_L = [4000, 5300], CHASE_GAP = 280, CHASE_CATCH = 62; // the catch distance is about one car length, nose to tail
+const THIEF_TALK = ['h36', 'h37', 'h38', 'h39', 'h40'];
+// point on a trip path at distance s; i is a search hint
+function tripAt(P, s, i = 0) {
+  i = Math.max(0, Math.min(i, P.length - 2));
+  while (i > 0 && P[i].s > s) i--;
+  while (i < P.length - 2 && P[i + 1].s <= s) i++;
+  const a = P[i], b = P[i + 1], t = clamp((s - a.s) / ((b.s - a.s) || 1), 0, 1);
+  return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), h: a.h + angDiff(b.h, a.h) * t, i };
+}
+// where the thief runs to: a road point with a route of about 15 blocks from the station
+function pickChaseTarget() {
+  const cand = nodes.filter(n => {
+    const live = n.edges.filter(e => !edges[e].dead);
+    if (live.length < 2 || live.some(e => edges[e].ring || edges[e].overpass)) return false;
+    const r = Math.hypot(n.x - car.x, n.y - car.y); return r > 2400 && r < 5000;
+  });
+  for (let k = cand.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [cand[k], cand[j]] = [cand[j], cand[k]]; }
+  let best = null;
+  for (const n of cand.slice(0, 40)) {
+    const route = findRoute(car.node, n.id, car.h); if (!route) continue;
+    const path = buildPath(route), L = path[path.length - 1].s;
+    const miss = L < CHASE_L[0] ? CHASE_L[0] - L : L > CHASE_L[1] ? L - CHASE_L[1] : 0;
+    if (!best || miss < best.miss) best = { n, miss };
+    if (!miss) break;
+  }
+  if (!best) return null;
+  const n = best.n;
+  return { key: 'chase', name: 'Угонщик!', sprite: 'thief1_laugh', emoji: '🦹', node: n.id, x: n.x, y: n.y, w: 60, phrase: 'Догоняем угонщика' };
+}
+function startChase() {
+  const station = POIS.find(p => p.key === 'police');
+  if (mode !== 'arrived' || chase || fireCall || !station || car.node !== station.node) return;
+  const target = pickChaseTarget(); if (!target) return;
+  const thief = Math.random() < 0.5 ? 1 : 2;
+  target.sprite = `thief${thief}_laugh`;
+  saveFuel(); stopSong();
+  // the thief takes the car we came in; if we came in the police car, he takes the red one
+  chase = { stage: 'go', skin: carSkin, stolen: carSkin === 'car_police' ? 'car_top' : carSkin, thief, station, target,
+    home: { x: car.x, y: car.y, h: car.h, node: car.node, parked: car.parked }, ts: 0, tv: 0, ti: 0, away: false,
+    talkAt: 0, talkLast: '', hintAt: 0, hints: 0, boostAt: 0, x: car.x, y: car.y, h: car.h };
+  carSkin = 'car_police'; car.parked = null; loadFuel();
+  say('Пересаживаемся в полицейскую машину!', true, ['h30']);
+  startPreview(target);
+  if (mode !== 'preview') { endChase(true); return; }
+  chase.L = trip.L;
+  // the thief drives off at once; the police car follows after a moment (the key works too)
+  setTimeout(() => { if (chase && chase.stage === 'go' && mode === 'preview') { startNav(); engineStart(); } }, 2800);
+}
+// the thief's car moves on its own along the same route, trying to keep a gap that shrinks towards the end
+function updateChase(dt) {
+  if (!chase) return;
+  const now = performance.now();
+  if (chase.stage === 'go' && trip && (mode === 'preview' || mode === 'nav')) {
+    const P = trip.path, L = trip.L, ps = mode === 'nav' ? trip.s : 0;
+    const gap = chase.ts - ps, want = CHASE_GAP * (1 - ps / L) + 8;
+    const at = tripAt(P, chase.ts, chase.ti); chase.ti = at.i;
+    const lim = Math.min(P[at.i].lim, P[Math.min(P.length - 1, at.i + 6)].lim);
+    // in the first two thirds the thief never lets the police closer than the floor (he floors it too),
+    // so the boost helps catch him earlier, but not at the very start
+    const floor = Math.max(0, 200 * (1 - ps / (L * 0.65)));
+    const f = clamp(1.2 * (1 + 0.9 * (want - gap) / Math.max(want, 60)), 0.55, 1.5);
+    const vt = chase.ts >= L - 0.5 ? 0 : lim * f;
+    if (chase.tv < vt) chase.tv = Math.min(vt, chase.tv + 22 * dt); else chase.tv = Math.max(vt, chase.tv - 40 * dt);
+    chase.ts = Math.min(L - 0.5, chase.ts + chase.tv * dt);
+    if (mode === 'nav' && chase.away && chase.ts < ps + floor) { chase.ts = Math.min(L - 0.5, ps + floor); chase.tv = Math.max(chase.tv, trip.v); }
+    const q = tripAt(P, chase.ts, chase.ti); chase.x = q.x; chase.y = q.y; chase.h = q.h;
+    if (gap > 80) chase.away = true;
+    if (mode === 'nav') {
+      if (chase.away && gap < CHASE_CATCH) { caughtThief(); return; }
+      const a = actx, busy = a && vEnd > a.currentTime + 0.05;
+      // the thief teases now and then
+      if (now > chase.talkAt && !busy) {
+        const pool = THIEF_TALK.filter(c => c !== chase.talkLast), c = pool[Math.floor(Math.random() * pool.length)];
+        chase.talkLast = c; say(VOICE_TEXT[c], false, [c]);
+        chase.talkAt = now + 12000 + Math.random() * 6000;
+      } else if (now > chase.talkAt) chase.talkAt = now + 1500;
+      // a hint to press the boost: once early on, then again if it is not used
+      if (now > chase.hintAt && chase.hints < 3 && !busy && gap > 120 && now - chase.boostAt > 20000) {
+        chase.hints++; say('Жми ускорение! Догоняем!', false, ['h32']);
+        chase.hintAt = now + 25000;
+      }
+      chase.dist = gap;
+    }
+  } else if (chase.stage === 'back' && trip && mode === 'nav') {
+    // our car drives behind the police car
+    const q = tripAt(trip.path, Math.max(0, trip.s - 72), chase.ti); chase.ti = q.i;
+    const dx = q.x - chase.x, dy = q.y - chase.y, d = Math.hypot(dx, dy), step = Math.min(d, (trip.v * 1.4 + 15) * dt);
+    if (d > 0.5) { chase.x += dx / d * step; chase.y += dy / d * step; }
+    const hh = d > 3 ? Math.atan2(dy, dx) : q.h;
+    chase.h += angDiff(hh, chase.h) * Math.min(1, dt * 6);
+  }
+}
+function caughtThief() {
+  const c = chase; if (!c) return;
+  c.stage = 'caught'; c.tv = 0;
+  engineStop(); sirenStop(); saveFuel();
+  const r = nearestRoad([car.x, car.y]); if (r) car.node = nodeAtRoad(r);
+  trip = null; mode = 'arrived'; releaseWake();
+  tgt.x = (car.x + c.x) / 2; tgt.y = (car.y + c.y) / 2; tgt.rot = 0; tgt.scale = baseScale() * 1.8; tgt.fy = 0.16; // both cars above the card
+  say('Ура! Поймали угонщика!', true, ['h33', 'h34']);
+  setPic($('chPic'), { sprite: `thief${c.thief}_caught`, emoji: '🦹' });
+  const cols = ['#F2545B', '#FFD23F', '#5BB8F5', '#7BC96F', '#9B7BE0', '#FF9F40'];
+  for (let i = 0; i < 140; i++) confetti.push({ x: W / 2, y: H * 0.35, vx: (Math.random() - .5) * 700, vy: -Math.random() * 650 - 150, r: Math.random() * 6, vr: (Math.random() - .5) * 12, col: cols[i % cols.length], life: 3 + Math.random() * 1.5 });
+  ui();
+}
+// take the thief to the police station; our car follows
+function chaseBack() {
+  if (!chase || chase.stage !== 'caught') return;
+  chase.stage = 'back'; chase.ti = 0;
+  startPreview(chase.station);
+  if (mode === 'preview') { startNav(); engineStart(); } else endChase();
+}
+// back in our own car at the police station
+function endChase(quiet) {
+  const c = chase; if (!c) return;
+  chase = null; engineStop(); sirenStop(); saveFuel();
+  carSkin = c.skin; car.x = c.home.x; car.y = c.home.y; car.h = c.home.h; car.node = c.home.node; car.parked = c.home.parked;
+  loadFuel(); setSpecial(); trip = null; mode = 'idle';
+  if (!quiet) say('Пересаживаемся в нашу машинку!', true, ['h29']);
+  releaseWake();
+  tgt.x = car.x; tgt.y = car.y; tgt.rot = 0; tgt.scale = baseScale() * userZoom; tgt.fy = 0.5;
+  ui();
+}
+// the stolen car with the thief's face above it; on the way back the thief rides in the police car
+function drawChase(t) {
+  const c = chase; if (!c) return;
+  const hh = Math.max(18, 36 * cam.scale) * 384 / 257;
+  let bx, by;
+  if (c.stage === 'go' && !trip && mode !== 'arrived') return;
+  const showCar = c.stage === 'go' || c.stage === 'caught' || (c.stage === 'back' && mode === 'nav');
+  if (showCar) {
+    const im = IMG[c.stolen] || IMG.car_top;
+    const [sx, sy] = w2s(c.x, c.y), h = c.h + cam.rot;
+    if (im) {
+      const wpx = hh * im.width / im.height;
+      if (c.stage === 'caught' || (c.stage === 'go' && c.tv < 2 && c.ts > 50)) drawSmoke(t, sx, sy, h, hh); // out of fuel
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate(h + Math.PI / 2);
+      ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(3, 4, wpx * 0.5, hh * 0.48, 0, 0, TAU); ctx.fill();
+      ctx.drawImage(im, -wpx / 2, -hh / 2, wpx, hh); ctx.restore();
+    }
+    if (c.stage !== 'back') { bx = sx; by = sy; }
+  }
+  if (c.stage === 'back' && mode === 'nav') [bx, by] = w2s(car.x, car.y);
+  const face = IMG[`thief${c.thief}_face`];
+  if (bx == null || !face) return;
+  const R = 22, y = by - hh * 0.55 - R - 6 + Math.sin(t * 5) * 3;
+  ctx.save();
+  ctx.fillStyle = c.stage === 'back' ? '#1E4FC9' : '#E5383B';
+  ctx.beginPath(); ctx.moveTo(bx - 7, y + R - 2); ctx.lineTo(bx + 7, y + R - 2); ctx.lineTo(bx, y + R + 9); ctx.fill();
+  ctx.beginPath(); ctx.arc(bx, y, R + 4, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(bx, y, R, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(bx, y, R - 1, 0, TAU); ctx.clip();
+  const s = (R * 2.1) / face.height; ctx.drawImage(face, bx - face.width * s / 2, y - R * 0.95, face.width * s, face.height * s);
+  ctx.restore();
 }
 // ---------- sounds ----------
 let actx = null, engineOn = true;
@@ -2597,13 +2773,13 @@ async function ignition() {
 const FUEL_METERS = 35000, FUEL_MIN = 0.05; // a full tank is about 8 trips; never runs dry
 let fuel = 1, fuelSaved = 0, refuelAnim = null;
 // the Tesla has its own battery; all the other cars share one fuel tank
-const fuelKey = () => carSkin === 'car_fire' ? 'fuel_fire' : carSkin === 'car_robot' ? 'battery_robot' : isEV() ? 'battery' : 'fuel';
+const fuelKey = () => carSkin === 'car_fire' ? 'fuel_fire' : chase ? 'fuel_chase' : carSkin === 'car_robot' ? 'battery_robot' : isEV() ? 'battery' : 'fuel';
 function loadFuel() { fuel = 1; try { const f = parseFloat(localStorage.getItem(fuelKey())); if (f >= 0) fuel = Math.max(FUEL_MIN, Math.min(1, f)); } catch (e) { } }
 loadFuel();
 const saveFuel = () => { try { localStorage.setItem(fuelKey(), fuel.toFixed(3)); } catch (e) { } };
 const isGas = p => p && (isEV() ? p.key === 'chargeW' || p.key === 'chargeE' : p.key === 'gas' || p.key === 'gas2');
 function burnFuel(meters) {
-  if (carSkin === 'car_fire') return; // the fire truck never runs dry
+  if (onDuty()) return; // the fire truck and the chase car never run dry
   const before = fuel;
   fuel = Math.max(FUEL_MIN, fuel - meters / FUEL_METERS);
   const who = kidName ? kidName + ', ' : '';
@@ -2632,7 +2808,7 @@ if (!breakAt) breakAt = newBreakAt();
 const saveBreak = () => { try { localStorage.setItem('broken', broken ? '1' : '0'); localStorage.setItem('driveSec', Math.round(driveSec)); localStorage.setItem('breakAt', Math.round(breakAt)); } catch (e) { } };
 let breakSaved = 0;
 function updateBreak(dt) {
-  if (mode === 'nav' && !broken && carSkin !== 'car_fire' && POIS.some(p => p.key === 'service')) {
+  if (mode === 'nav' && !broken && !onDuty() && POIS.some(p => p.key === 'service')) {
     driveSec += dt;
     if (driveSec - breakSaved > 10) { breakSaved = driveSec; saveBreak(); }
     if (driveSec >= breakAt) {
@@ -2686,7 +2862,7 @@ function updateTrip(dt) {
   if (mode !== 'nav' || !trip) return;
   const P = trip.path;
   const lim = P[trip.idx].lim, ahead = P[Math.min(P.length - 1, trip.idx + 6)].lim;
-  let vt = Math.min(lim, ahead) * (sirenOn || carSkin === 'car_fire' ? 1.2 : 1) * (broken && carSkin !== 'car_fire' ? 0.6 : 1);
+  let vt = Math.min(lim, ahead) * (sirenOn || onDuty() ? 1.2 : 1) * (broken && !onDuty() ? 0.6 : 1);
   const boosting = performance.now() < boostUntil;
   if (boosting) { let cl = 999; for (let i = trip.idx; i < Math.min(P.length, trip.idx + 14); i++) cl = Math.min(cl, P[i].cl); vt = Math.max(vt, Math.min(vt * 2, cl)); }
   if (trip.v < vt) trip.v = Math.min(vt, trip.v + (boosting ? 70 : 22) * dt); else trip.v = Math.max(vt, trip.v - 40 * dt);
@@ -2700,7 +2876,7 @@ function updateTrip(dt) {
   car.x = lerp(a.x, b.x, t); car.y = lerp(a.y, b.y, t); car.h = a.h + angDiff(b.h, a.h) * t;
 
   // instructions (none on a fire call: only the siren and the fire words)
-  const quiet = !!fireCall;
+  const quiet = !!fireCall || !!chase;
   while (!quiet && trip.mi < trip.man.length && trip.man[trip.mi].s < trip.s - 8) {
     trip.mi++;
     const nd = (trip.mi < trip.man.length ? trip.man[trip.mi].s : trip.L) - trip.s;
@@ -2720,6 +2896,7 @@ function updateTrip(dt) {
   if ($('bArrow').dataset.k !== kind) { $('bArrow').innerHTML = ARROWS[kind] || ARROWS.straight; $('bArrow').dataset.k = kind; }
   $('bDist').textContent = fmtDist(d);
   $('bText').textContent = m ? m.text : 'место назначения';
+  if (chase && chase.stage === 'go') { $('bDist').textContent = fmtDist(Math.max(0, chase.ts - trip.s)); $('bText').textContent = 'до угонщика'; }
   const rem = trip.L - trip.s;
   const tte = P[trip.idx].tte;
   const mins = fakeMin(tte);
@@ -2761,7 +2938,8 @@ function ui() {
   document.body.classList.toggle('nav', mode === 'nav');
   $('dests').classList.toggle('hidden', mode !== 'idle');
   $('preview').classList.toggle('hidden', mode !== 'preview');
-  $('arrived').classList.toggle('hidden', mode !== 'arrived' || !!fireCall);
+  $('arrived').classList.toggle('hidden', mode !== 'arrived' || !!fireCall || !!chase);
+  $('chaseCard').classList.toggle('hidden', !(mode === 'arrived' && chase && chase.stage === 'caught'));
   $('banner').classList.toggle('hidden', mode !== 'nav');
   $('dash').classList.toggle('hidden', mode !== 'nav');
   $('speed').classList.toggle('hidden', mode !== 'nav');
@@ -2901,9 +3079,15 @@ const HORNS = { car_top: 'snd/horn1.mp3', car_blue: 'snd/horn2.mp3' };
 let hazard = false, turnSig = 0, turnH0 = 0; // -1 left, 1 right
 let sirenOn = false, siren = null, meowUntil = 0, boostUntil = 0, boostReady = 0;
 const BOOST_MS = 5000, BOOST_CD = 10000;
+// the police car has two more buttons: the megaphone and the boost
+const MEGA = ['h41', 'h42', 'h43', 'h44', 'h45', 'h46', 'h47'];
+let megaLast = '';
 function setSpecial() {
   sirenOn = false; $('btnSpecial').classList.remove('on');
-  boostUntil = 0; boostReady = 0; $('btnSpecial').style.background = '';
+  boostUntil = 0; boostReady = 0;
+  for (const id of ['btnSpecial', 'btnBoost']) { const b = $(id); b.style.background = ''; b.style.filter = ''; b.dataset.bg = ''; }
+  $('policeBtns').classList.toggle('hidden', carSkin !== 'car_police');
+  if (carSkin === 'car_police') { sound('nitro', 'snd/nitro.mp3'); for (const c of MEGA) sound('v_' + c, 'snd/v/' + c + '.mp3'); }
   $('btnSpecial').textContent = { car_police: '🚨', car_fire: '🚨', car_cat: '🐾', car_race: '🔥', car_tesla: '⚡', car_robot: '🛡️' }[carSkin] || '📯';
   if (carSkin === 'car_race' || carSkin === 'car_tesla') sound('nitro', 'snd/nitro.mp3');
   else if (carSkin === 'car_police' || carSkin === 'car_fire') sound('siren', SIREN_FILE);
@@ -2926,8 +3110,8 @@ async function sirenStart() {
 }
 function drawBoostButton() {
   // the button is grey while the boost recharges and fills up from the bottom
-  if (mode !== 'nav' || (carSkin !== 'car_race' && carSkin !== 'car_tesla')) return;
-  const b = $('btnSpecial'), now = performance.now(), col = carSkin === 'car_race' ? '#FF7A1A' : '#2FB8FF';
+  if (mode !== 'nav' || (carSkin !== 'car_race' && carSkin !== 'car_tesla' && carSkin !== 'car_police')) return;
+  const b = $(carSkin === 'car_police' ? 'btnBoost' : 'btnSpecial'), now = performance.now(), col = carSkin === 'car_race' ? '#FF7A1A' : '#2FB8FF';
   let bg;
   if (now < boostUntil) bg = col;
   else if (now < boostReady) { const k = Math.round(100 * (1 - (boostReady - now) / BOOST_CD)); bg = `linear-gradient(to top, ${col}88 ${k}%, #2A303C ${k}%)`; }
@@ -2946,14 +3130,28 @@ $('btnSpecial').onclick = () => {
     sirenOn = true; $('btnSpecial').classList.add('on'); sirenStart();
     if (carSkin === 'car_police') say('Внимание, полиция едет!');
   } else if (carSkin === 'car_race' || carSkin === 'car_tesla') {
-    const now = performance.now(); if (now < boostReady) return;
-    boostUntil = now + BOOST_MS; boostReady = now + BOOST_MS + BOOST_CD; playOnce('nitro', 'snd/nitro.mp3', 0.9);
+    boostGo();
   } else if (carSkin === 'car_robot') {
     robotGlowUntil = performance.now() + 3500;
     say(kidName ? `Я робот-защитник! Защищаю ${kidName}!` : 'Я робот-защитник!', true, ['k02']);
   } else if (carSkin === 'car_cat') {
     meowUntil = performance.now() + 1800; playOnce('meow', 'snd/meow.mp3', 1);
   } else playOnce('horn_' + carSkin, HORNS[carSkin] || HORNS.car_top, 0.8);
+};
+function boostGo() {
+  const now = performance.now(); if (now < boostReady) return false;
+  boostUntil = now + BOOST_MS; boostReady = now + BOOST_MS + BOOST_CD; playOnce('nitro', 'snd/nitro.mp3', 0.9);
+  return true;
+}
+$('btnBoost').onclick = () => { if (mode === 'nav' && carSkin === 'car_police' && boostGo() && chase) chase.boostAt = performance.now(); };
+// megaphone: a random police phrase, never the same twice in a row; phrases without a recording are skipped
+$('btnMega').onclick = () => {
+  if (mode !== 'nav' || carSkin !== 'car_police') return;
+  clickSound(0.5, 1200);
+  let pool = MEGA.filter(c => c !== megaLast && SND['v_' + c] !== null);
+  if (!pool.length) pool = MEGA.filter(c => SND['v_' + c] !== null);
+  const c = pool[Math.floor(Math.random() * pool.length)]; if (!c) return;
+  megaLast = c; say(VOICE_TEXT[c], true, [c]);
 };
 $('fixWarn').onclick = () => { if (mode !== 'idle') return; const g = POIS.find(p => p.key === 'service'); if (g) startPreview(g); };
 $('fuelWarn').onclick = () => { if (mode !== 'idle') return; const g = nearestGas(); if (g) startPreview(g); };
@@ -2967,6 +3165,8 @@ $('pvCancel').onclick = stopNav;
 $('btnStop').onclick = stopNav;
 $('arOk').onclick = () => { trip = null; stopNav(); };
 $('arFire').onclick = () => { clickSound(); startFireCall(); };
+$('arChase').onclick = () => { clickSound(); startChase(); };
+$('chBack').onclick = () => { clickSound(); chaseBack(); };
 $('btnMute').onclick = () => { muted = !muted; $('btnMute').textContent = muted ? '🔇' : '🔊'; if (muted) { speechSynthesis?.cancel(); engineStop(); } else engineStart(); };
 $('btnCenter').onclick = () => {
   if (mode === 'nav') { navFreeUntil = 0; navZoom = 1; return; }
@@ -3070,6 +3270,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const t = now / 1000;
   updateTrip(dt);
+  updateChase(dt);
   movePeople(dt);
   updateBus(dt);
   updateCaravan(dt);
@@ -3102,6 +3303,7 @@ function frame(now) {
   drawCaravan();
   drawFireMark(t);
   drawParkedCar();
+  drawChase(t);
   drawCar(t);
   drawPlane(dt);
   drawSanta(dt);
@@ -3135,6 +3337,6 @@ async function boot() {
   buildGarage();
   ui();
   requestAnimationFrame(frame);
-  window.__nav = { startFireCall: () => startFireCall(), get fireCall() { return fireCall; }, get carSkin() { return carSkin; }, openWash: () => { mode = 'arrived'; openWash(); }, openFire: () => { mode = 'arrived'; openFire(); }, setGarland(p) { garlandShift = p ? 60 - (performance.now() / 1000) % 120 + 1 : -(performance.now() / 1000) % 120 + 1; }, startCaravan: w => startCaravan(w), get caravan() { return caravan; }, startSanta: () => startSanta(), get santa() { return santa; }, setTurn: v => setTurn(v), get decor() { return decor; }, setHazard(v) { hazard = v; document.getElementById('btnHazard').classList.toggle('on', v); }, clip, VOICE_TEXT, tgt, get bus() { return BUS; }, people, get plane() { return plane; }, setPlane(p) { plane = p; }, POIS, decor, startPreview, startNav, nodes, edges, get trip() { return trip; }, get mode() { return mode; }, cam, car };
+  window.__nav = { startChase: () => startChase(), chaseBack: () => chaseBack(), get chase() { return chase; }, get boostReady() { return boostReady; }, startFireCall: () => startFireCall(), get fireCall() { return fireCall; }, get carSkin() { return carSkin; }, openWash: () => { mode = 'arrived'; openWash(); }, openFire: () => { mode = 'arrived'; openFire(); }, setGarland(p) { garlandShift = p ? 60 - (performance.now() / 1000) % 120 + 1 : -(performance.now() / 1000) % 120 + 1; }, startCaravan: w => startCaravan(w), get caravan() { return caravan; }, startSanta: () => startSanta(), get santa() { return santa; }, setTurn: v => setTurn(v), get decor() { return decor; }, setHazard(v) { hazard = v; document.getElementById('btnHazard').classList.toggle('on', v); }, clip, VOICE_TEXT, tgt, get bus() { return BUS; }, people, get plane() { return plane; }, setPlane(p) { plane = p; }, POIS, decor, startPreview, startNav, nodes, edges, get trip() { return trip; }, get mode() { return mode; }, cam, car };
 }
 boot();
