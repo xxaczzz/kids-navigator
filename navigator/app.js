@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = 'v56'; // keep in sync with VERSION in sw.js
+const APP_VERSION = 'v57'; // keep in sync with VERSION in sw.js
 /* Kids navigator toy. All map data is fake. 1 world unit = 1 meter. */
 
 // ---------- utils ----------
@@ -2121,7 +2121,12 @@ function buildBus() {
 // the crossings and ring entries on the bus loop: where the box starts and ends (metres along the loop)
 function busEvents(path) {
   const ev = [];
-  busRoutes.forEach(({ route, from }) => {
+  busRoutes.forEach(({ route, from }) => routeEvents(path, route, from, ev, 'bus'));
+  return ev;
+}
+// the same for any route on a path: Kostya's trip too
+function routeEvents(path, route, from, ev, tag) {
+  {
     let hint = from;
     for (let k = 1; k < route.length; k++) {
       const A = route[k - 1], Bn = route[k], n = dirInfo(A.e, A.d).to;
@@ -2130,9 +2135,9 @@ function busEvents(path) {
       const i = locate(path, P(n), hint); hint = i;
       if (!kind) continue;
       const s = path[i].s, out = laneOf(Bn.e, Bn.d);
-      ev.push({ kind, turn: 'bus' + ev.length, node: n, s0: s - laneTrim(A.e, n), s1: s + laneTrim(Bn.e, n), inKey: laneKey(A.e, A.d), outPts: out.pts, ringBack: kind === 'ring' ? ringBackPts(n, out) : null });
+      ev.push({ kind, turn: tag + ev.length, node: n, s0: s - laneTrim(A.e, n), s1: s + laneTrim(Bn.e, n), inKey: laneKey(A.e, A.d), outPts: out.pts, ringBack: kind === 'ring' ? ringBackPts(n, out) : null });
     }
-  });
+  }
   return ev;
 }
 function updateBus(dt) {
@@ -2416,6 +2421,7 @@ function startPreview(poi) {
   let from = 0;
   for (const m of man) { const i = locate(path, P(m.node), from); m.i = i; m.s = path[i].s; from = i; }
   trip = { poi, route, path, man, s: 0, v: 0, idx: 0, mi: 0, said: {}, L: path[path.length - 1].s };
+  trip.events = routeEvents(path, route, 0, [], 'me');
   mode = 'preview';
   car.x = path[0].x; car.y = path[0].y; car.h = path[0].h;
   fitRoute();
@@ -2902,8 +2908,12 @@ function updateTrip(dt) {
   let vt = Math.min(lim, ahead) * (chase ? CHASE_V : sirenOn || onDuty() ? 1.2 : 1) * (broken && !onDuty() ? 0.6 : 1);
   const boosting = performance.now() < boostUntil;
   if (boosting) { let cl = 999; for (let i = trip.idx; i < Math.min(P.length, trip.idx + 14); i++) cl = Math.min(cl, P[i].cl); vt = Math.max(vt, Math.min(vt * 2, cl)); }
-  if (trip.v < vt) trip.v = Math.min(vt, trip.v + (boosting ? 70 : 22) * dt); else trip.v = Math.max(vt, trip.v - 40 * dt);
-  trip.v = Math.max(trip.v, 4);
+  // other cars, crossings and rings: Kostya's car keeps the same rules as everybody (not with the siren on)
+  const vs = carRules(dt);
+  if (vs < vt) vt = vs;
+  if (trip.v < vt) trip.v = Math.min(vt, trip.v + (boosting ? 70 : 22) * dt); else trip.v = Math.max(vt, trip.v - (vs < 999 ? 60 : 40) * dt);
+  if (!PL.blockBy) trip.v = Math.max(trip.v, 4);
+  trip.v = Math.max(trip.v, 0);
   trip.s += trip.v * dt;
   burnFuel(trip.v * dt);
   engineSpeed(trip.v);
@@ -3162,6 +3172,7 @@ function sirenStop() {
 }
 $('btnSpecial').onclick = () => {
   if (mode !== 'nav') return;
+  letMePass();
   if (carSkin === 'car_police' || carSkin === 'car_fire') {
     if (sirenOn) { sirenStop(); return; }
     sirenOn = true; $('btnSpecial').classList.add('on'); sirenStart();
@@ -3448,9 +3459,9 @@ function collectParts() {
   for (const c of traffic) addPart({ x: c.x, y: c.y, h: c.h, half: c.half, v: c.v, ai: c, id: c.id });
   if (BUS) addPart({ x: BUS.x, y: BUS.y, h: BUS.h, half: CAR_LEN * 2.3 / 2, v: BUS.v, bus: true, id: -1 });
   const inLot = car.parked && mode !== 'nav';
-  if (!inLot && !(trip && mode === 'nav' && trip.path[trip.idx]?.rev)) addPart({ x: car.x, y: car.y, h: car.h, half: CAR_LEN / 2, v: mode === 'nav' && trip ? trip.v : 0, me: true, siren: sirenNow(), id: -2 });
-  if (chase && (chase.stage !== 'go' || trip)) addPart({ x: chase.x, y: chase.y, h: chase.h, half: CAR_LEN / 2, v: chase.stage === 'go' ? chase.tv : trip ? trip.v : 0, siren: chase.stage === 'go' && mode === 'nav', thief: true, id: -3 });
-  if (fireCall && !fireCall.home.parked) addPart({ x: fireCall.home.x, y: fireCall.home.y, h: fireCall.home.h, half: CAR_LEN / 2, v: 0, id: -4 });
+  if (!inLot && !(trip && mode === 'nav' && trip.path[trip.idx]?.rev)) addPart({ x: car.x, y: car.y, h: car.h, half: CAR_LEN / 2, v: mode === 'nav' && trip ? trip.v : 0, me: true, parked: mode !== 'nav', siren: sirenNow(), id: -2 });
+  if (chase && (chase.stage !== 'go' || trip)) addPart({ x: chase.x, y: chase.y, h: chase.h, half: CAR_LEN / 2, v: chase.stage === 'go' ? chase.tv : trip ? trip.v : 0, parked: mode !== 'nav', siren: chase.stage === 'go' && mode === 'nav', thief: true, id: -3 });
+  if (fireCall && !fireCall.home.parked) addPart({ x: fireCall.home.x, y: fireCall.home.y, h: fireCall.home.h, half: CAR_LEN / 2, v: 0, parked: true, id: -4 });
   if (caravan) for (let i = 0; i < caravan.n; i++) { const s = caravan.s - i * caravan.gap; if (s < 0 || s > caravan.L) continue; const q = posAt(caravan.path, s); addPart({ x: q.x, y: q.y, h: q.h, half: CAR_LEN * 3.2 / 2, v: caravan.v, siren: true, id: -10 - i }); }
 }
 // ---- the core: how fast may this car go, looking along its own way ----
@@ -3466,7 +3477,9 @@ function safeSpeed(me, samples, events, vNow) {
   const last = samples[samples.length - 1]; if (last) partsNear(last.x, last.y, cand);
   const ghost = me.ghostUntil > now_;
   for (const p of cand) {
-    if (p.id === me.id || (ghost && p.ai)) continue;
+    if (p.id === me.id || ghost || (me.ignore && me.ignore.has(p.id))) continue;
+    // a car behind me (even one touching me) never holds me up: I drive away from it
+    if ((p.x - me.x) * Math.cos(me.h) + (p.y - me.y) * Math.sin(me.h) < 0) continue;
     for (const q of samples) {
       if (q.d < me.half * 0.3) continue;
       if (Math.abs(q.x - p.x) > p.half + 32 || Math.abs(q.y - p.y) > p.half + 32) continue;
@@ -3546,12 +3559,12 @@ function ringCount(rb) {
   for (const p of parts) if (Math.abs(Math.hypot(p.x - rb.cx, p.y - rb.cy) - rb.r - RT[rb.type].lane) < 22) n++;
   return n;
 }
-// the ring lane coming into an entry node: its last 70 m and the node itself
+// the ring lane coming into an entry node: its last 110 m and the node itself
 function ringBackPts(node, outRing) {
   const inE = nodes[node].edges.find(e => !edges[e].dead && edges[e].ring && edges[e].b === node);
   if (inE == null) return [];
   const L = laneOf(inE, 1), out = [];
-  for (let i = L.pts.length - 1; i >= 0; i--) { const q = L.pts[i]; if (L.L - q.s > 75) break; out.push(q); }
+  for (let i = L.pts.length - 1; i >= 0; i--) { const q = L.pts[i]; if (L.L - q.s > 110) break; out.push(q); }
   return out.concat(outRing.pts.filter(q => q.s < 30));
 }
 // ---- AI cars ----
@@ -3689,6 +3702,42 @@ function replanAround(key) {
     c.segs.length = k - 1; c.segs.push(turnOf(A, B)); extendWay(c);
   }
 }
+// ---- Kostya's car in the traffic ----
+const PL = { id: -2, half: CAR_LEN / 2, granted: new Map(), blockBy: null, stopT: 0, ghostUntil: 0, ignore: new Set([-3, -4]) }; // (not his own car waiting at the station, not the stolen car he brings back)
+function plLetGoAll() { for (const [t, g] of [...PL.granted]) { PL.granted.delete(t); if (!g.ring) JUNC.get(g.node)?.hold.delete(PL.id); } JUNC.forEach(J => { J.queue = J.queue.filter(x => x.id !== PL.id); }); }
+// how fast Kostya's car may go: the car ahead, crossings and rings on his route
+function carRules(dt) {
+  PL.blockBy = null; PL.h = car.h; PL.x = car.x; PL.y = car.y;
+  if (!trip || sirenNow() || !parts.length) { plLetGoAll(); PL.stopT = 0; return 999; }
+  for (const [t, g] of [...PL.granted]) { const e = trip.events.find(x => x.turn === t); if (!e || trip.s > e.s1 + PL.half + 2) { PL.granted.delete(t); if (!g.ring) JUNC.get(g.node)?.hold.delete(PL.id); } }
+  const P = trip.path, D = trip.v * trip.v / (2 * TR_DEC) + 100, samples = [], events = [];
+  for (let i = trip.idx; i < P.length; i += 2) { const d = P[i].s - trip.s; if (d > D) break; if (d >= 0 && !P[i].rev) samples.push({ x: P[i].x, y: P[i].y, h: P[i].h, d, lim: 999 }); }
+  for (const e of trip.events) { const d = e.s0 - trip.s; if (d > -2 && d < D) events.push({ ...e, d }); }
+  const vs = safeSpeed(PL, samples, events, trip.v);
+  PL.stopT = trip.v < 0.5 ? PL.stopT + dt : 0;
+  return vs;
+}
+// any special button also asks the car ahead to let Kostya pass: it speeds up and turns off at the next crossing.
+// In a jam (the car ahead is waiting itself) nothing happens.
+function letMePass() {
+  if (mode !== 'nav' || !trip) return;
+  let c = PL.blockBy && PL.blockBy.ai;
+  if (!c) { // the nearest car ahead on the route, up to 90 m
+    let best = 1e9;
+    for (let i = trip.idx; i < trip.path.length; i += 2) {
+      const q = trip.path[i], d = q.s - trip.s; if (d > 90 + PL.half) break;
+      for (const p of parts) if (p.ai && Math.abs(p.x - q.x) < 60 && Math.abs(p.y - q.y) < 60 && bodyDist(q.x, q.y, p) < 29 && d < best) { best = d; c = p.ai; }
+      if (c) break;
+    }
+  }
+  if (!c) return;
+  const b = c.blockBy;
+  if (c.v < 2 && b && (b === 'J' || b.v < 3)) return;
+  c.hurryUntil = performance.now() + 6000;
+  // turn off at the next crossing it has not taken yet
+  const k = c.segs.findIndex((g, i) => i > 0 && g.kind === 'turn' && !c.granted.has(g) && g.from);
+  if (k > 0) { const A = c.segs[k].from, B = pickNext(A, c.segs[k].to.key); if (B && B.key !== c.segs[k].to.key) { c.segs.length = k; c.segs.push(turnOf(A, B)); extendWay(c); } }
+}
 // a part of a lane, from metre u to its end (the same lane for the way rules)
 function laneFrom(B, u) {
   const pts = B.pts.filter(q => q.s >= u).map(q => ({ ...q, s: q.s - u }));
@@ -3715,7 +3764,7 @@ function uTurn(c) {
 function untie() {
   const byId = new Map(traffic.map(c => [c.id, c]));
   // who a stopped car waits for: the car ahead, or the cars holding the crossing it waits at
-  const who = p => p && (p.ai || (p.bus && BUS));
+  const who = p => p && (p.ai || (p.bus && BUS) || (p.me && !p.parked && PL));
   const waitsFor = c => {
     const b = c.blockBy;
     if (!b) return [];
@@ -3723,11 +3772,15 @@ function untie() {
     if (who(c.ringBy)) return [who(c.ringBy)];
     if (who(c.roomBy)) return [who(c.roomBy)];
     const J = JUNC.get(c.waitNode); if (!J) return [];
-    return [...J.hold.keys()].map(id => id === -1 ? BUS : byId.get(id)).filter(Boolean);
+    return [...J.hold.keys()].map(id => id === -1 ? BUS : id === -2 ? PL : byId.get(id)).filter(Boolean);
   };
   for (const c of traffic) {
     const bb = c.blockBy;
-    if (c.stopT > 2 && bb && bb !== 'J' && !bb.ai && !bb.bus && bb.v < 0.5 && uTurn(c)) { c.stopT = 0; continue; }
+    if (c.stopT > 2 && bb && bb !== 'J' && bb.parked) {
+      if (uTurn(c)) { c.stopT = 0; continue; }
+      // cannot turn around (in the middle of a crossing): squeeze past slowly
+      if (c.stopT > 4) { c.ghostUntil = now_ + 2500; c.stopT = 0; continue; }
+    }
     if (c.stopT < 5) continue;
     // a car holding a crossing it has not entered yet gives it back and queues again
     if (c.blockBy && c.blockBy !== 'J') for (const t of [...c.granted.keys()]) if (c.segs.indexOf(t) > 0 && !c.granted.get(t).ring) letGo(c, t);
@@ -3753,6 +3806,7 @@ function untie() {
 function updateTraffic(dt) {
   now_ = performance.now();
   collectParts();
+  if (mode !== 'nav' && PL.granted.size) plLetGoAll();
   // the lane where Kostya stands is closed for new cars
   if (mode !== 'nav' && !car.parked && now_ > trafficCheck - 2500) {
     const r = nearestRoad([car.x, car.y], 60);
@@ -3879,6 +3933,6 @@ async function boot() {
   buildGarage();
   ui();
   requestAnimationFrame(frame);
-  window.__nav = { get traffic() { return traffic; }, sprites: () => { aiSprite(); return trafficSprites; }, simTraffic(n, dt) { for (let i = 0; i < n; i++) { updateTraffic(dt); updateBus(dt); } }, get parts() { return parts; }, setTraffic(v) { trafficSet = v; trafficCheck = 0; }, get trafficTarget() { return trafficTarget; }, get JUNC() { return JUNC; }, startChase: () => startChase(), chaseBack: () => chaseBack(), get chase() { return chase; }, get boostReady() { return boostReady; }, startFireCall: () => startFireCall(), get fireCall() { return fireCall; }, get carSkin() { return carSkin; }, openWash: () => { mode = 'arrived'; openWash(); }, openFire: () => { mode = 'arrived'; openFire(); }, setGarland(p) { garlandShift = p ? 60 - (performance.now() / 1000) % 120 + 1 : -(performance.now() / 1000) % 120 + 1; }, startCaravan: w => startCaravan(w), get caravan() { return caravan; }, startSanta: () => startSanta(), get santa() { return santa; }, setTurn: v => setTurn(v), get decor() { return decor; }, setHazard(v) { hazard = v; document.getElementById('btnHazard').classList.toggle('on', v); }, clip, VOICE_TEXT, tgt, get bus() { return BUS; }, people, get plane() { return plane; }, setPlane(p) { plane = p; }, POIS, decor, startPreview, startNav, nodes, edges, get trip() { return trip; }, get mode() { return mode; }, cam, car };
+  window.__nav = { get traffic() { return traffic; }, sprites: () => { aiSprite(); return trafficSprites; }, simAll(n, dt) { for (let i = 0; i < n; i++) { updateTrip(dt); updateChase(dt); updateTraffic(dt); updateBus(dt); updateCamera(dt); if (mode !== 'nav') break; } }, PL, letMePass, fireBack: () => fireBack(), simTraffic(n, dt) { for (let i = 0; i < n; i++) { updateTraffic(dt); updateBus(dt); } }, get parts() { return parts; }, setTraffic(v) { trafficSet = v; trafficCheck = 0; }, get trafficTarget() { return trafficTarget; }, get JUNC() { return JUNC; }, startChase: () => startChase(), chaseBack: () => chaseBack(), get chase() { return chase; }, get boostReady() { return boostReady; }, startFireCall: () => startFireCall(), get fireCall() { return fireCall; }, get carSkin() { return carSkin; }, openWash: () => { mode = 'arrived'; openWash(); }, openFire: () => { mode = 'arrived'; openFire(); }, setGarland(p) { garlandShift = p ? 60 - (performance.now() / 1000) % 120 + 1 : -(performance.now() / 1000) % 120 + 1; }, startCaravan: w => startCaravan(w), get caravan() { return caravan; }, startSanta: () => startSanta(), get santa() { return santa; }, setTurn: v => setTurn(v), get decor() { return decor; }, setHazard(v) { hazard = v; document.getElementById('btnHazard').classList.toggle('on', v); }, clip, VOICE_TEXT, tgt, get bus() { return BUS; }, people, get plane() { return plane; }, setPlane(p) { plane = p; }, POIS, decor, startPreview, startNav, nodes, edges, get trip() { return trip; }, get mode() { return mode; }, cam, car };
 }
 boot();
