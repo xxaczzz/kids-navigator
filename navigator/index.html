@@ -175,6 +175,9 @@
   #settings .driver { margin-top: 0; padding-top: 0; border-top: 0; }
   .setbtn { display: block; width: 100%; min-height: 50px; margin-top: 8px; padding: 10px 14px; border-radius: 14px; background: #F3F4F6; font-size: 17px; font-weight: 700; text-align: left; }
   .setbtn:active { background: #DBEAFE; }
+  .setbtn.slider:active { background: #F3F4F6; }
+  .slider .srow { display: flex; justify-content: space-between; align-items: center; }
+  .slider input { width: 100%; height: 36px; margin-top: 6px; accent-color: #1F6FD1; }
   #settings .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #settings .two .setbtn { font-size: 15px; }
   .diag { font-size: 15px; line-height: 1.6; color: #374151; user-select: text; -webkit-user-select: text; }
@@ -263,6 +266,7 @@
   <button id="weatherMode" class="setbtn"></button>
   <button id="winterMode" class="setbtn"></button>
   <button id="newYearMode" class="setbtn"></button>
+  <div class="setbtn slider"><div class="srow"><span>🚗 Машины в городе</span><b id="trafficVal"></b></div><input id="traffic" type="range" min="0" max="100" step="5"></div>
   <div class="sec">О приложении</div>
   <div id="diag" class="diag"></div>
   <div id="diagNote" class="diag note"></div>
