@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = 'v57'; // keep in sync with VERSION in sw.js
+const APP_VERSION = 'v60'; // keep in sync with VERSION in sw.js
 /* Kids navigator toy. All map data is fake. 1 world unit = 1 meter. */
 
 // ---------- utils ----------
@@ -747,6 +747,91 @@ function drawTrain(dt) {
 }
 
 // ---------- road signs ----------
+// traffic lights at 5 crossings: near the school, the kindergarten and the Marriott, and two busy avenue crossings.
+// A plain timer: one direction green 8 s, yellow 2 s, a second of red for all, then the other direction.
+const SPEED_UP = 1.1; // +10% for every car
+const LIGHTS = new Map(); // node -> { groupOf: Map(lane key -> 0 or 1), off }
+const LIGHT_G = 8, LIGHT_Y = 2, LIGHT_R = 1, LIGHT_CYCLE = 2 * (LIGHT_G + LIGHT_Y + LIGHT_R);
+let tClock = 0; // the traffic clock (game seconds)
+function lightColor(L, group) {
+  const t = (tClock / SPEED_UP + L.off) % LIGHT_CYCLE, half = LIGHT_G + LIGHT_Y + LIGHT_R;
+  const mine = group === 0 ? t < half : t >= half, u = t % half;
+  if (!mine) return 'r';
+  return u < LIGHT_G ? 'g' : u < LIGHT_G + LIGHT_Y ? 'y' : 'r';
+}
+function setupLights() {
+  const mixed = nodes.filter(n => {
+    const es = n.edges.filter(e => !edges[e].dead && !edges[e].ring);
+    if (es.length < 3 || n.edges.some(e => !edges[e].dead && edges[e].ring)) return false;
+    const r = es.map(rankOf); return Math.max(...r) > 1;
+  });
+  const pick = [], far = n => pick.every(m => Math.hypot(m.x - n.x, m.y - n.y) > 900);
+  const nearTo = key => { const p = POIS.find(q => q.key === key); if (!p) return; const c = mixed.filter(far).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; if (c && Math.hypot(c.x - p.x, c.y - p.y) < 1300) pick.push(c); };
+  nearTo('school'); nearTo('kindergarten');
+  // the one crossing of avenues only (near the Marriott)
+  const av = mixed.find(n => far(n) && n.edges.filter(e => !edges[e].dead && !edges[e].ring).every(e => rankOf(e) >= 2)); if (av) pick.push(av);
+  // two busy avenue crossings: one in the old centre, one across the river
+  for (const side of [x => x < 6300, x => x > 6300]) { const c = mixed.filter(n => far(n) && side(n.x)).sort((a, b) => Math.hypot(a.x - 4000, a.y - 3400) * (a.x > 6300 ? 0 : 1) + Math.hypot(a.x - 8500, a.y - 3600) * (a.x > 6300 ? 1 : 0) - (Math.hypot(b.x - 4000, b.y - 3400) * (b.x > 6300 ? 0 : 1) + Math.hypot(b.x - 8500, b.y - 3600) * (b.x > 6300 ? 1 : 0)))[0]; if (c) pick.push(c); }
+  // if a place had no crossing near it, one more busy avenue crossing
+  while (pick.length < 5) { const c = mixed.filter(far).sort((a, b) => a.edges.length - b.edges.length).pop(); if (!c) break; pick.push(c); }
+  for (const n of pick.slice(0, 5)) {
+    const groupOf = new Map(); let h0 = null;
+    for (const e of n.edges) {
+      const E = edges[e]; if (E.dead || E.ring) continue;
+      const d = E.b === n.id ? 1 : -1; if (E.oneway && d < 0) continue;
+      const L = laneOf(e, d), h = L.pts[L.pts.length - 1].h;
+      if (h0 === null) h0 = h;
+      groupOf.set(L.key, Math.abs(Math.cos(h - h0)) > 0.6 ? 0 : 1);
+    }
+    LIGHTS.set(n.id, { node: n.id, groupOf, off: Math.random() * LIGHT_CYCLE });
+  }
+}
+// two traffic lights per crossing, on opposite corners, one for each direction
+function placeLights() {
+  for (const [nid, Lt] of LIGHTS) {
+    const done = new Set();
+    for (const [key, g] of Lt.groupOf) for (const extra of [20, 34, 48]) {
+      if (done.has(g)) continue;
+      const L = LANES.get(key), E = edges[L.eid], q = L.pts[L.pts.length - 1], back = L.pts[Math.max(0, L.pts.length - 4)];
+      const off = RT[E.type].cw / 2 - RT[E.type].lane + extra;
+      const p = [back.x - Math.sin(q.h) * off, back.y + Math.cos(q.h) * off];
+      if (inWater(p) || !roadClear(p, 10) || !roadClear([p[0], p[1] - 40], 14) || !roadClear([p[0], p[1] - 80], 14)) continue;
+      if (POIS.some(o => { const im = IMG[o.sprite], h = im ? o.w * im.height / im.width : o.w; return Math.abs(p[0] - o.x) < o.w * 0.5 + 16 && p[1] > o.y - 0.82 * h - 10 && p[1] - 50 < o.y + 0.18 * h; })) continue;
+      SIGNS.push({ t: 'light', x: p[0], y: p[1], light: Lt, group: g }); done.add(g);
+      for (let i = decor.length - 1; i >= 0; i--) { const dd = decor[i], im = IMG[dd.sprite], h = im ? dd.w * im.height / im.width : dd.w; if (Math.abs(p[0] - dd.x) < dd.w * 0.5 + 16 && p[1] > dd.y - 0.82 * h - 10 && p[1] - 50 < dd.y + 0.18 * h) decor.splice(i, 1); }
+    }
+  }
+}
+// main and minor road signs, not too many: at most one "give way" per crossing, "main road" only at every third crossing,
+// no two of these signs close together, and never where the sign would hang over the road (on the side below a road)
+function buildPrioSigns() {
+  setupLights(); placeLights();
+  const placed = [];
+  for (const n of nodes) {
+    if (LIGHTS.has(n.id)) continue; // a crossing with lights needs no main-road signs
+    const es = n.edges.filter(e => !edges[e].dead && !edges[e].ring);
+    if (es.length < 3 || n.edges.some(e => !edges[e].dead && edges[e].ring)) continue;
+    const ranks = es.map(rankOf), mx = Math.max(...ranks);
+    if (Math.min(...ranks) === mx) continue;
+    const want = { yield: true, main: n.id % 3 === 0 };
+    for (const e of es) {
+      const t = rankOf(e) === mx ? 'main' : 'yield';
+      if (!want[t]) continue;
+      const E = edges[e], d = E.b === n.id ? 1 : -1;
+      if (E.oneway && d < 0) continue;
+      const L = laneOf(e, d), q = L.pts[L.pts.length - 1], back = L.pts[Math.max(0, L.pts.length - 4)];
+      const off = RT[E.type].cw / 2 - RT[E.type].lane + 20;
+      const p = [back.x - Math.sin(q.h) * off, back.y + Math.cos(q.h) * off];
+      if (inWater(p) || !roadClear(p, 10)) continue;
+      // the sign is drawn upwards from its post: the whole sign must stand clear of the road
+      if (!roadClear([p[0], p[1] - 30], 14) || !roadClear([p[0], p[1] - 60], 14)) continue;
+      if (placed.some(o => Math.hypot(o[0] - p[0], o[1] - p[1]) < 300)) continue;
+      if (POIS.some(o => { const im = IMG[o.sprite], h = im ? o.w * im.height / im.width : o.w; return Math.abs(p[0] - o.x) < o.w * 0.5 + 16 && p[1] > o.y - 0.82 * h - 10 && p[1] - 50 < o.y + 0.18 * h; })) continue;
+      SIGNS.push({ t, x: p[0], y: p[1] }); placed.push(p); want[t] = false;
+      for (let i = decor.length - 1; i >= 0; i--) { const dd = decor[i], im = IMG[dd.sprite], h = im ? dd.w * im.height / im.width : dd.w; if (Math.abs(p[0] - dd.x) < dd.w * 0.5 + 16 && p[1] > dd.y - 0.82 * h - 10 && p[1] - 50 < dd.y + 0.18 * h) decor.splice(i, 1); }
+    }
+  }
+}
 const SIGNS = [];
 const KID_PLACES = new Set(['kindergarten', 'school', 'park', 'library', 'toys', 'icecream', 'circus', 'cinema', 'dino', 'home']);
 // one pedestrian-crossing sign per crossing with zebras, on a free corner
@@ -797,12 +882,21 @@ function signShape(t, sz, time) {
       ctx.lineTo(hx + Math.cos(ta + 2.3) * sz * 0.12, hy + Math.sin(ta + 2.3) * sz * 0.12);
       ctx.lineTo(hx + Math.cos(ta - 2.3) * sz * 0.12, hy + Math.sin(ta - 2.3) * sz * 0.12); ctx.closePath(); ctx.fill();
     }
+  } else if (t === 'main') { // main road: a yellow diamond
+    ctx.save(); ctx.rotate(Math.PI / 4);
+    const q = sz * 0.68; ctx.fillStyle = '#fff'; ctx.fillRect(-q / 2, -q / 2, q, q); ctx.strokeRect(-q / 2, -q / 2, q, q);
+    ctx.fillStyle = '#FFC400'; const w = q * 0.62; ctx.fillRect(-w / 2, -w / 2, w, w);
+    ctx.restore();
+  } else if (t === 'yield') { // give way: a white triangle with a red edge, point down
+    ctx.fillStyle = '#E53935'; ctx.beginPath(); ctx.moveTo(-r, -r * 0.8); ctx.lineTo(r, -r * 0.8); ctx.lineTo(0, r * 0.95); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-r * 0.56, -r * 0.52); ctx.lineTo(r * 0.56, -r * 0.52); ctx.lineTo(0, r * 0.45); ctx.closePath(); ctx.fill();
   } else if (t === 'park') {
     ctx.fillStyle = '#1E6FD9'; roundRect(-r, -r, sz, sz, sz * 0.12); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.font = `900 ${sz * 0.72}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('P', 0, sz * 0.04);
   }
 }
 function drawSign(sg, sx, sy, s, time) {
+  if (sg.t === 'light') s *= 1.25; // traffic lights a bit bigger than signs, to be seen well
   const post = 40 * s, sz = 24 * s;
   ctx.save(); ctx.translate(sx, sy);
   ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, 0, 7 * s, 3 * s, 0, 0, TAU); ctx.fill();
@@ -811,7 +905,7 @@ function drawSign(sg, sx, sy, s, time) {
   if (sg.t === 'light') {
     const bw = 14 * s, bh = 36 * s, top = -post - bh + 6 * s;
     ctx.fillStyle = '#2F3440'; roundRect(-bw / 2, top, bw, bh, 4 * s); ctx.fill(); ctx.stroke();
-    const ph = Math.floor((time + sg.x / 300) % 9), on = ph < 4 ? 2 : ph < 5 ? 1 : 0; // green 4s, yellow 1s, red 4s
+    const c = sg.light ? lightColor(sg.light, sg.group) : 'g', on = c === 'g' ? 2 : c === 'y' ? 1 : 0;
     const cols = ['#FF3B30', '#FFCC00', '#34C759'];
     for (let i = 0; i < 3; i++) {
       ctx.fillStyle = i === on ? cols[i] : '#4A505C';
@@ -2135,7 +2229,9 @@ function routeEvents(path, route, from, ev, tag) {
       const i = locate(path, P(n), hint); hint = i;
       if (!kind) continue;
       const s = path[i].s, out = laneOf(Bn.e, Bn.d);
-      ev.push({ kind, turn: tag + ev.length, node: n, s0: s - laneTrim(A.e, n), s1: s + laneTrim(Bn.e, n), inKey: laneKey(A.e, A.d), outPts: out.pts, ringBack: kind === 'ring' ? ringBackPts(n, out) : null });
+      const inL = laneOf(A.e, A.d);
+      ev.push({ kind, turn: tag + ev.length, node: n, s0: s - laneTrim(A.e, n), s1: s + laneTrim(Bn.e, n), inKey: laneKey(A.e, A.d), outPts: out.pts, ringBack: kind === 'ring' ? ringBackPts(n, out) : null,
+        prio: kind === 'cross' ? prioOf(A.e, n, Bn.e, inL.pts[inL.pts.length - 1].h, out.pts[0].h) || { same: true, straight: Math.abs(angDiff(out.pts[0].h, inL.pts[inL.pts.length - 1].h)) < 0.5 } : null });
     }
   }
   return ev;
@@ -2144,7 +2240,8 @@ function updateBus(dt) {
   const B = BUS; if (!B) return;
   // let go of the crossings the whole bus is past
   for (const [t, g] of [...B.granted]) { const e = B.events.find(x => x.turn === t); if (!e || B.s > e.s1 + B.half + 2 || B.s < e.s0 - 200) { B.granted.delete(t); if (!g.ring) JUNC.get(g.node)?.hold.delete(B.id); } }
-  if (B.wait > 0) { B.wait -= dt; B.v = 0; }
+  // standing at a stop the bus does not keep a crossing for itself
+  if (B.wait > 0) { B.wait -= dt; B.v = 0; for (const [t, g] of [...B.granted]) { B.granted.delete(t); if (!g.ring) JUNC.get(g.node)?.hold.delete(B.id); } }
   else {
     const P = B.path, lim = P[B.idx].lim, ahead = P[Math.min(P.length - 1, B.idx + 6)].lim;
     let vt = Math.min(lim, ahead);
@@ -2410,10 +2507,10 @@ function startPreview(poi) {
   if (poi === car.parked?.poi) return;
   const route = findRoute(car.node, poi.node, car.h);
   if (!route) return;
-  let path = buildPath(route);
+  let path = buildPath(route), mergeI = 0;
   if (car.parked || poi.lot) {
     let pts = path.map(q => ({ x: q.x, y: q.y, vmax: q.vmax }));
-    if (car.parked) pts = lotOut(car.parked.poi.lot, car.parked.spot, [pts[0].x, pts[0].y]).concat(pts.slice(1));
+    if (car.parked) { const out = lotOut(car.parked.poi.lot, car.parked.spot, [pts[0].x, pts[0].y]); mergeI = out.length - 1; pts = out.concat(pts.slice(1)); }
     if (poi.lot) { const S = LOT_SPOTS[poi.lot.sp], spot = S.spots[Math.floor(Math.random() * S.spots.length)]; poi.spot = spot; const end = pts[pts.length - 1]; pts = pts.concat(lotIn(poi.lot, spot, [end.x, end.y]).slice(1)); }
     path = profile(pts);
   }
@@ -2422,6 +2519,7 @@ function startPreview(poi) {
   for (const m of man) { const i = locate(path, P(m.node), from); m.i = i; m.s = path[i].s; from = i; }
   trip = { poi, route, path, man, s: 0, v: 0, idx: 0, mi: 0, said: {}, L: path[path.length - 1].s };
   trip.events = routeEvents(path, route, 0, [], 'me');
+  if (mergeI) { trip.mergeI = mergeI; trip.mergeS = path[mergeI].s; }
   mode = 'preview';
   car.x = path[0].x; car.y = path[0].y; car.h = path[0].h;
   fitRoute();
@@ -3317,7 +3415,7 @@ function tapAt(x, y) {
 // Crossings are taken one direction at a time, nobody drives into a crossing without room behind it, ring cars go first.
 const AI_SPRITES = ['ai_taxi', 'ai_van', 'ai_hatch', 'ai_pickup', 'ai_minivan', 'ai_pink', 'ai_retro', 'ai_jeep', 'ai_icecream', 'ai_garbage', 'ai_truck', 'ai_sedan'];
 const AI_TINT = { ai_hatch: [150, 210, 300], ai_minivan: [120, 200, 280], ai_pickup: [130, 200, 240], ai_retro: [150, 230, 300], ai_pink: [60, 160] }; // extra colors by hue turn
-const AI_SLOW = { ai_garbage: 0.75, ai_truck: 0.8, ai_icecream: 0.85, ai_van: 0.9 };
+const AI_SLOW = { ai_garbage: 0.88, ai_truck: 0.9, ai_icecream: 0.92, ai_van: 0.95 };
 const CAR_LEN = 36 * 384 / 257; // about 54 m, the length every car is drawn with
 const TR_DEC = 28, TR_ACC = 12, TR_GAP = 10, TR_BODY = 22; // braking, speeding up (m/s2), the gap kept to the car ahead, half width + margin
 let trafficSet = 30;
@@ -3385,6 +3483,16 @@ function cutLine(pts, a, b) {
   if (out.length < 2) out.push({ ...out[0] || pts[0] });
   return out;
 }
+// main and minor roads: the highway is above the avenue, the avenue above a street or a country road.
+// Where roads of different rank cross, the main road goes first; the minor road gives way.
+const ROAD_RANK = { highway: 3, avenue: 2 };
+const rankOf = eid => ROAD_RANK[edges[eid].type] || 1;
+function prioOf(inE, n, outE, hIn, hOut) {
+  let mx = 0, mn = 9;
+  for (const e of nodes[n].edges) { if (edges[e].dead || edges[e].ring) continue; const r = rankOf(e); mx = Math.max(mx, r); mn = Math.min(mn, r); }
+  if (mx === mn) return null;
+  return { main: rankOf(inE) === mx, straight: Math.abs(angDiff(hOut, hIn)) < 0.5 };
+}
 // the curve from the end of one lane to the start of the next, across the node
 function turnOf(A, B) {
   const k = A.key * 4096 + B.key;
@@ -3396,7 +3504,7 @@ function turnOf(A, B) {
   const vmax = Math.min(RT[edges[A.eid].type].v, RT[edges[B.eid].type].v);
   const L = laneProfile(pts, vmax);
   const n = A.to, junc = A.ring ? null : B.ring ? 'ring' : liveDeg(n) >= 3 && !ringNode(n) ? 'cross' : null;
-  T = { key: k, kind: 'turn', node: n, from: A, to: B, pts, L, junc };
+  T = { key: k, kind: 'turn', node: n, from: A, to: B, pts, L, junc, prio: junc === 'cross' ? prioOf(A.eid, n, B.eid, ha, hb) || { same: true, straight: Math.abs(angDiff(hb, ha)) < 0.5 } : null };
   TURNS.set(k, T);
   return T;
 }
@@ -3495,7 +3603,7 @@ function safeSpeed(me, samples, events, vNow) {
   // crossings and ring entries: stop before the box unless the way is given
   if (!ghost) for (const ev of events) {
     if (ev.d > vNow * vNow / (2 * TR_DEC) + 60) break;
-    if (juncOk(me, ev)) continue;
+    if (juncOk(me, ev, vNow)) continue;
     const gap = ev.d - me.half - 1;
     const v = gap <= 0 ? 0 : Math.sqrt(2 * TR_DEC * gap);
     if (v < vt) { vt = v; me.blockBy = 'J'; me.waitNode = ev.node; }
@@ -3505,41 +3613,69 @@ function safeSpeed(me, samples, events, vNow) {
 }
 let now_ = 0;
 // is there room for one car right after the crossing on the lane it goes to
-function roomAfter(me, outPts) {
+function roomAfter(me, outPts, easy) {
   const need = Math.min(me.half * 2 + 14, outPts[outPts.length - 1].s), cand = new Set();
   for (const q of outPts) { if (q.s > need) break; partsNear(q.x, q.y, cand); }
   for (const p of cand) {
     if (p.id === me.id) continue;
+    if (easy && p.v > 15) continue; // Kostya does not wait for a car that is already driving away
     for (const q of outPts) { if (q.s > need) break; if (bodyHit(q, p)) { me.roomBy = p; return false; } }
   }
   return true;
 }
 // a crossing is taken by one direction at a time, in the order cars came; a ring is entered only when it is free
-function juncOk(me, ev) {
-  if (me.granted.has(ev.turn)) return true;
+// Kostya on this ring, coming to this entry (his line on a small ring is not exactly the lane line)
+function kostyaOnRing(rb, node) {
+  const n = nodes[node];
+  for (const p of parts) if (p.me && !p.parked && p.v > 2 && Math.abs(Math.hypot(p.x - rb.cx, p.y - rb.cy) - rb.r - RT[rb.type].lane) < 40 && Math.hypot(p.x - n.x, p.y - n.y) < 150 && (n.x - p.x) * Math.cos(p.h) + (n.y - p.y) * Math.sin(p.h) > 0) return p;
+  return null;
+}
+function juncOk(me, ev, vNow = 0) {
+  if (me.granted.has(ev.turn)) {
+    // a car that may enter a ring but has not started yet waits again if Kostya comes along the ring
+    if (ev.kind === 'ring' && me !== PL && ev.d > 1 && RING_OF.get(ev.node) && kostyaOnRing(RING_OF.get(ev.node), ev.node)) { me.granted.delete(ev.turn); return false; }
+    return true;
+  }
   if (ev.kind === 'ring') {
     const rb = RING_OF.get(ev.node);
     // a ring car coming to this entry, or standing on it
     const cand = new Set(); for (const q of ev.ringBack) partsNear(q.x, q.y, cand);
     for (const p of cand) { if (p.id === me.id) continue; for (const q of ev.ringBack) if (bodyHit(q, p) && Math.abs(angDiff(p.h, q.h)) < 1.2) { me.ringBy = p; return false; } }
+    if (rb && me !== PL) { const p = kostyaOnRing(rb, ev.node); if (p) { me.ringBy = p; return false; } }
     if (!roomAfter(me, ev.outPts)) return false;
     if (rb && ringCount(rb) >= rb.cap - 1) return false;
     me.granted.set(ev.turn, { node: ev.node, ring: true }); return true;
   }
   let J = JUNC.get(ev.node); if (!J) JUNC.set(ev.node, J = { hold: new Map(), queue: [] });
+  // traffic lights: red means stop at the line; on yellow only a car that cannot stop any more goes on
+  const Lt = LIGHTS.get(ev.node);
+  if (Lt) {
+    const c = lightColor(Lt, Lt.groupOf.get(ev.inKey) ?? 0);
+    if (c === 'r' || (c === 'y' && ev.d - me.half > vNow * vNow / (2 * TR_DEC) + 5)) return false;
+    ev = { ...ev, prio: { main: true, straight: !!(ev.prio && ev.prio.straight) } }; // on green both sides of the road go together, a left turn waits for the oncoming ones
+  }
+  const pr = ev.prio && !ev.prio.same ? ev.prio : null, main = !!(pr && pr.main), both = h => main && pr.straight && h.main && h.straight; // two cars going straight along the main road, from both sides, do not cross each other
   let r = J.queue.find(x => x.id === me.id);
   if (!r) J.queue.push(r = { id: me.id, inKey: ev.inKey, tn: 0 });
-  r.t = now_; r.inKey = ev.inKey;
+  r.t = now_; r.inKey = ev.inKey; r.d = ev.d; r.v = vNow; r.main = main; r.straight = !!(pr && pr.straight);
   const near = ev.d - me.half < 25;
   if (near && !r.tn) r.tn = now_;
   J.queue = J.queue.filter(x => now_ - x.t < 700);
-  for (const [id, h] of J.hold) if (id !== me.id && h.inKey !== ev.inKey) return false;
-  // a car from another side waiting at the line since earlier goes first
+  for (const [id, h] of J.hold) if (id !== me.id && h.inKey !== ev.inKey && !both(h)) return false;
+  // a minor road gives way to cars coming along the main road (after 20 s of waiting it goes in turn, so it never waits forever)
+  if (pr && !main && !(r.tn && now_ - r.tn > 20000))
+    for (const x of J.queue) if (x.id !== me.id && x.main && x.d < 130 && (x.v > 2 || x.tn)) return false;
   // (a car that has no room behind the crossing does not hold up the others)
-  for (const x of J.queue) if (x.id !== me.id && x.inKey !== ev.inKey && x.tn && !x.noRoom && (!r.tn || x.tn < r.tn)) return false;
-  r.noRoom = !roomAfter(me, ev.outPts);
+  for (const x of J.queue) {
+    if (x.id === me.id || x.inKey === ev.inKey || !x.tn || x.noRoom || (r.tn && x.tn >= r.tn)) continue;
+    if (pr && main && (!x.main || both(x))) continue; // the main road does not wait for the minor one
+    return false;
+  }
+  r.noRoom = !roomAfter(me, ev.outPts, me === PL);
   if (r.noRoom) return false;
-  J.hold.set(me.id, { inKey: ev.inKey }); J.queue = J.queue.filter(x => x.id !== me.id);
+  // the crossing is taken only by a car that is about to enter it (within its braking distance), not from far away
+  if (ev.d - me.half > vNow * vNow / (2 * TR_DEC) + 25) return false;
+  J.hold.set(me.id, { inKey: ev.inKey, main, straight: r.straight }); J.queue = J.queue.filter(x => x.id !== me.id);
   me.granted.set(ev.turn, { node: ev.node });
   return true;
 }
@@ -3628,7 +3764,7 @@ function spawnCar(view, inView) {
     const sp = aiSprite(); if (!sp) return null;
     const len = CAR_LEN * sp.im.height / 384;
     const q = segAt(s.L, s.u);
-    const c = { id: trafficId++, sprite: sp, len, half: len / 2, segs: [s.L], u: s.u, v: 0, f: (AI_SLOW[sp.n] || 1) * (0.85 + Math.random() * 0.15), x: q.x, y: q.y, h: q.h, side: 0, alpha: inView ? 0 : 1, stopT: 0, granted: new Map() };
+    const c = { id: trafficId++, sprite: sp, len, half: len / 2, segs: [s.L], u: s.u, v: 0, f: (AI_SLOW[sp.n] || 1) * (0.92 + Math.random() * 0.08), x: q.x, y: q.y, h: q.h, side: 0, alpha: inView ? 0 : 1, stopT: 0, granted: new Map() };
     c.v = Math.min(s.L.pts[0].lim || 40, 40) * c.f * 0.6;
     extendWay(c);
     traffic.push(c);
@@ -3647,7 +3783,7 @@ function aiWay(c, D) {
     if (base > D) break;
     if (g.kind === 'turn' && g.junc && base > -2) {
       const after = g.to;
-      if (g.junc === 'cross') events.push({ kind: 'cross', turn: g, node: g.node, d: base, inKey: g.from.key, outPts: after.pts });
+      if (g.junc === 'cross') events.push({ kind: 'cross', turn: g, node: g.node, d: base, inKey: g.from.key, outPts: after.pts, prio: g.prio });
       else events.push({ kind: 'ring', turn: g, node: g.node, d: base, outPts: after.pts, ringBack: g.ringBack || (g.ringBack = ringBackPts(g.node, after)) });
     }
     const P = g.pts;
@@ -3674,15 +3810,19 @@ function updateAiCar(c, dt) {
   const { samples, events } = aiWay(c, D);
   let vt = safeSpeed(c, samples, events, c.v);
   const yieldSiren = sirenNear(c);
-  c.side = lerp(c.side, yieldSiren ? 34 : 0, Math.min(1, dt * 2.5));
-  if (yieldSiren) vt = Math.min(vt, c.side > 20 ? 0 : 12);
+  // pulling over like a real car: only while rolling, the nose turned a little to the roadside (never sideways on the spot)
+  const want = yieldSiren ? 34 : 0, need = want - c.side;
+  if (yieldSiren) vt = Math.min(vt, Math.abs(need) > 1 ? 14 : 0);
   if (c.v < vt) c.v = Math.min(vt, c.v + TR_ACC * dt); else c.v = Math.max(vt, c.v - TR_DEC * 1.6 * dt);
   c.v = Math.max(0, c.v);
   c.u += c.v * dt;
   while (c.u > c.segs[0].L && c.segs.length > 1) { c.u -= c.segs[0].L; c.segs.shift(); }
   extendWay(c);
-  const q = segAt(c.segs[0], c.u);
-  c.x = q.x - Math.sin(q.h) * c.side; c.y = q.y + Math.cos(q.h) * c.side; c.h = q.h;
+  const q = segAt(c.segs[0], c.u), ds = c.v * dt;
+  const step = Math.sign(need) * Math.min(Math.abs(need), ds * 0.45);
+  c.side += step;
+  c.steer = lerp(c.steer || 0, ds > 0.01 ? Math.atan2(step, ds) : 0, Math.min(1, dt * 6));
+  c.x = q.x - Math.sin(q.h) * c.side; c.y = q.y + Math.cos(q.h) * c.side; c.h = q.h + c.steer;
   c.stopT = c.v < 0.5 ? c.stopT + dt : 0;
   // untied car: stays see-through until it is clear of every other car
   if (c.ghostUntil && c.ghostUntil < now_ + 50 && c.ghostUntil > now_ - 1000) {
@@ -3713,7 +3853,16 @@ function carRules(dt) {
   const P = trip.path, D = trip.v * trip.v / (2 * TR_DEC) + 100, samples = [], events = [];
   for (let i = trip.idx; i < P.length; i += 2) { const d = P[i].s - trip.s; if (d > D) break; if (d >= 0 && !P[i].rev) samples.push({ x: P[i].x, y: P[i].y, h: P[i].h, d, lim: 999 }); }
   for (const e of trip.events) { const d = e.s0 - trip.s; if (d > -2 && d < D) events.push({ ...e, d }); }
-  const vs = safeSpeed(PL, samples, events, trip.v);
+  let vs = safeSpeed(PL, samples, events, trip.v);
+  // leaving a parking lot: wait at the lot mouth until no car is coming along the road
+  if (trip.mergeS && trip.s < trip.mergeS) {
+    const M = P[trip.mergeI], d = trip.mergeS - 45 - trip.s;
+    for (const p of parts) {
+      if (!p.ai || p.v < 2) continue;
+      const dx = M.x - p.x, dy = M.y - p.y, dd = Math.hypot(dx, dy), along = dx * Math.cos(p.h) + dy * Math.sin(p.h);
+      if (dd < 170 && along > -30 && Math.abs(angDiff(p.h, M.h)) < 0.8) { const v = d <= 0 ? 0 : Math.sqrt(2 * TR_DEC * d); if (v < vs) { vs = v; PL.blockBy = p; } break; }
+    }
+  }
   PL.stopT = trip.v < 0.5 ? PL.stopT + dt : 0;
   return vs;
 }
@@ -3756,7 +3905,7 @@ function uTurn(c) {
   const pts = resample(raw, 4), L = laneProfile(pts, 18);
   const rest = laneFrom(B, ub);
   for (const t of [...c.granted.keys()]) letGo(c, t);
-  c.segs = [{ kind: 'turn', pts, L, junc: null, to: rest }, rest]; c.u = 0; c.side = 0;
+  c.segs = [{ kind: 'turn', pts, L, junc: null, to: rest }, rest]; c.u = 0; c.side = 0; c.steer = 0;
   extendWay(c);
   return true;
 }
@@ -3805,6 +3954,7 @@ function untie() {
 }
 function updateTraffic(dt) {
   now_ = performance.now();
+  tClock += dt;
   collectParts();
   if (mode !== 'nav' && PL.granted.size) plLetGoAll();
   // the lane where Kostya stands is closed for new cars
@@ -3862,11 +4012,12 @@ function frame(now) {
   if (gameOpen) { last = now; requestAnimationFrame(frame); return; }
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const t = now / 1000;
-  updateTrip(dt);
-  updateChase(dt);
+  const dtv = dt * SPEED_UP; // all cars (and Kostya's) drive a bit faster than the speed limits say
+  updateTrip(dtv);
+  updateChase(dtv);
   movePeople(dt);
-  updateTraffic(dt);
-  updateBus(dt);
+  updateTraffic(dtv);
+  updateBus(dtv);
   updateCaravan(dt);
   drawFuel(dt);
   hazardTick();
@@ -3915,10 +4066,11 @@ async function boot() {
   await loadSprites();
   hashRoads();
   placePois();
-  // buildSigns(); // road signs: off for now
+  // buildSigns(); // road signs: off for now (the main-road signs are placed after the decor, see buildPrioSigns)
   computeBridges();
   buildDecor();
   placeParkings();
+  buildPrioSigns();
   buildLamps();
   placeTower();
   buildPeople();
@@ -3933,6 +4085,6 @@ async function boot() {
   buildGarage();
   ui();
   requestAnimationFrame(frame);
-  window.__nav = { get traffic() { return traffic; }, sprites: () => { aiSprite(); return trafficSprites; }, simAll(n, dt) { for (let i = 0; i < n; i++) { updateTrip(dt); updateChase(dt); updateTraffic(dt); updateBus(dt); updateCamera(dt); if (mode !== 'nav') break; } }, PL, letMePass, fireBack: () => fireBack(), simTraffic(n, dt) { for (let i = 0; i < n; i++) { updateTraffic(dt); updateBus(dt); } }, get parts() { return parts; }, setTraffic(v) { trafficSet = v; trafficCheck = 0; }, get trafficTarget() { return trafficTarget; }, get JUNC() { return JUNC; }, startChase: () => startChase(), chaseBack: () => chaseBack(), get chase() { return chase; }, get boostReady() { return boostReady; }, startFireCall: () => startFireCall(), get fireCall() { return fireCall; }, get carSkin() { return carSkin; }, openWash: () => { mode = 'arrived'; openWash(); }, openFire: () => { mode = 'arrived'; openFire(); }, setGarland(p) { garlandShift = p ? 60 - (performance.now() / 1000) % 120 + 1 : -(performance.now() / 1000) % 120 + 1; }, startCaravan: w => startCaravan(w), get caravan() { return caravan; }, startSanta: () => startSanta(), get santa() { return santa; }, setTurn: v => setTurn(v), get decor() { return decor; }, setHazard(v) { hazard = v; document.getElementById('btnHazard').classList.toggle('on', v); }, clip, VOICE_TEXT, tgt, get bus() { return BUS; }, people, get plane() { return plane; }, setPlane(p) { plane = p; }, POIS, decor, startPreview, startNav, nodes, edges, get trip() { return trip; }, get mode() { return mode; }, cam, car };
+  window.__nav = { get LIGHTS() { return LIGHTS; }, lightColor, get tClock() { return tClock; }, get traffic() { return traffic; }, sprites: () => { aiSprite(); return trafficSprites; }, simAll(n, dt) { for (let i = 0; i < n; i++) { updateTrip(dt); updateChase(dt); updateTraffic(dt); updateBus(dt); updateCamera(dt); if (mode !== 'nav') break; } }, PL, letMePass, fireBack: () => fireBack(), simTraffic(n, dt) { for (let i = 0; i < n; i++) { updateTraffic(dt); updateBus(dt); } }, get parts() { return parts; }, setTraffic(v) { trafficSet = v; trafficCheck = 0; }, get trafficTarget() { return trafficTarget; }, get JUNC() { return JUNC; }, startChase: () => startChase(), chaseBack: () => chaseBack(), get chase() { return chase; }, get boostReady() { return boostReady; }, startFireCall: () => startFireCall(), get fireCall() { return fireCall; }, get carSkin() { return carSkin; }, openWash: () => { mode = 'arrived'; openWash(); }, openFire: () => { mode = 'arrived'; openFire(); }, setGarland(p) { garlandShift = p ? 60 - (performance.now() / 1000) % 120 + 1 : -(performance.now() / 1000) % 120 + 1; }, startCaravan: w => startCaravan(w), get caravan() { return caravan; }, startSanta: () => startSanta(), get santa() { return santa; }, setTurn: v => setTurn(v), get decor() { return decor; }, setHazard(v) { hazard = v; document.getElementById('btnHazard').classList.toggle('on', v); }, clip, VOICE_TEXT, tgt, get bus() { return BUS; }, people, get plane() { return plane; }, setPlane(p) { plane = p; }, POIS, decor, startPreview, startNav, nodes, edges, get trip() { return trip; }, get mode() { return mode; }, cam, car };
 }
 boot();
